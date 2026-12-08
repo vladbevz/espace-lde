@@ -92,6 +92,10 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
   Виручка — лише в Statistiques. Бейдж «Rappels» у меню = кількість «À contacter».
 - **Prestations** — компактний список; тап → форма: ціна, retouche (тижні), entretien (місяці), «Proposée».
 - **Clientes** — пошук + кнопка «Filtres» (зона, сортування, галочки). **Fiche** — «Supprimer» унизу, нагадування без кнопок.
+- **Nouvelle visite** — покроковий майстер, на кожному екрані одне питання з великими кнопками:
+  «Pour qui ?» (Cliente existante / Nouvelle cliente) → пошук або коротка форма → «Quelle zone ?» → «Quelle prestation ?»
+  → «On enregistre ?» (séance / retouche, Aujourd'hui / Hier / Autre date, ціна чіпами) → Enregistrer.
+  Якщо в клієнтки є незроблена безкоштовна ретуш, вона пропонується першою («Elle vient sûrement pour…»).
 - **Statistiques** — CA по місяцях, топ послуг, неактивні клієнтки (без «Nouvelles vs fidèles» і «Taux de retour»).
 - **Залишаються всі 4 типи**: подяка + відгук, пропущена корекція, оновлення, день народження.
 - **Давно прострочене оновлення надсилається один раз** (не приховується). Id нагадування прив'язаний

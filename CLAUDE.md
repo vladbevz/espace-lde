@@ -58,6 +58,9 @@ Stage 2 = Supabase + Resend (see README "Етап 2").
 - Buttons: `<Button>` default = black uppercase; `variant="outline"` = white with black border; `secondary` for
   quiet actions. Status badges: `<Tag tone=…>` — red overdue, amber this week, grey planned, green sent.
 - Charts: black/grey with the beige accent; legend + table view for multi-series.
-- Mobile first: she uses it on her phone between clients. Bottom nav with central "+ Visite"; adding a visit must
-  stay ≤ 4 taps + choosing the service. Check 375px and 1440px.
+- Mobile first: she uses it on her phone between clients. Bottom nav with central "+ Visite". Adding a visit is a
+  step-by-step wizard (`components/visits/new-visit-dialog.tsx`): one question per screen with big buttons —
+  Pour qui ? (existante / nouvelle) → cliente → zone → prestation → vérifier (type, date, prix as chips) → Enregistrer.
+  Keep it one tap per step; shortcuts (pending free retouche, single-service zone, opened from a client card) skip steps.
+  Check 375px and 1440px.
 - No animations libraries (GSAP/framer-motion), no dark mode, no brand colour changes.
