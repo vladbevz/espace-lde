@@ -1,0 +1,63 @@
+@AGENTS.md
+
+# Lymar Espace — project context
+
+Private back-office (mini-CRM) for Anastasiia Lymar, permanent make-up artist (Lymar Dermo Esthetic,
+Saint-Georges-de-Didonne). Deployed at `espace.lymardermoesthetic.fr`; the public site is the separate repo
+`vladbevz/lymar`. Goal: log visits (manually or imported from Planity, ~700 clients) and let the app compute
+who needs a reminder (missed correction, renewal, thank-you + review, birthday), later sending e-mails.
+
+**Current stage: 1 — UI, data in the browser (localStorage).** No database, API, real e-mails, SMS, cron or real auth.
+The app starts empty; real clients come from the Planity client-file import (Paramètres → Import).
+Stage 2 = Supabase + Resend (see README "Етап 2").
+
+## Commands
+
+`npm run dev` · `npm test` (vitest) · `npm run lint` · `npm run build` — all must pass before finishing.
+
+## Architecture rules
+
+- **All data access goes through `repository` from `@/lib/data`** (interface in `lib/data/repository.ts`).
+  Never import `demo-store` or `mock-repository` from components. Reads in components use
+  `useRepoQuery((r) => r.listX(), deps)` from `hooks/use-repository.ts`; mutations call `repository.x()` directly
+  (hooks refetch automatically through `subscribe`/`version`).
+- Reminder logic lives in **pure functions** in `lib/reminders.ts` with `today` injected (ISO `yyyy-MM-dd`).
+  Every rule change needs a vitest case in `lib/reminders.test.ts`. Reminders are computed, never stored;
+  only manual statuses are stored (`reminderStatuses`, keyed by deterministic reminder id `type:anchorVisitId`).
+- Dates are ISO strings everywhere (no `Date` in stored data). Use `useToday()` in components, never `new Date()`
+  during render (Cache Components prerendering).
+- Next 16 with `cacheComponents`: `usePathname`/`useParams`/`useSearchParams` must sit under `<Suspense>`;
+  layouts must always render `{children}`. Middleware is `proxy.ts`.
+- Pages: `app/(app)/<route>/page.tsx` is a thin server file (metadata) rendering a client view from `components/views/`.
+- Product decisions agreed with the client are listed in README ("Узгоджені рішення"): all e-mails automatic,
+  4 reminder types, renewal sent once even when long overdue, imported clients opted in, 6-item menu.
+  Keep the app simple for a non-technical user: prefer fewer screens and sensible defaults over options.
+  E-mails are automatic, so the UI never asks her to send: reminders are grouped by `reminderGroup()` (à contacter /
+  prochains / traités) with at most one action per row. Grids that hold long text need `grid-cols-[minmax(0,1fr)]`
+  (or `min-w-0`) or they overflow at 375px.
+- **Real client data lives in the user's browser.** Never bump `version` in `lib/data/demo-store.ts` (it wipes it):
+  write a `migrate` that transforms the stored data instead. Reminder rule changes need no migration (computed).
+- **Never commit or bundle real client data** (Planity exports, backups, real names in tests or fixtures): anything in
+  the code or `public/` is publicly downloadable. Tests use fictional names only. See `.gitignore`.
+- Planity client import: pure logic in `lib/import/planity-clients.ts` (`parsePlanityClients`, `planClientImport`),
+  tested in `planity-clients.test.ts`; the repository only applies the plan. Re-import must stay idempotent.
+
+## Language
+
+- **All UI text in French**, "vous" form, fr-FR formats: dates `07/12/2026` (`formatDate`), amounts `1 050 €`
+  (`formatEuro`) — helpers in `lib/format.ts`.
+- Code, identifiers and comments in English.
+
+## Style (same brand as lymardermoesthetic.fr — B&W, editorial, minimal luxury)
+
+- Tokens in `app/globals.css` (copied from the site). `--radius: 0` — square corners everywhere. Light theme only.
+- Fonts: BauerBodoni (`font-heading` / `font-logo`) for logo, h1, h2; Montserrat (`--font-inter`, default sans) for
+  all working text; Glacial Indifference (`font-glacial`) for tiny captions under the logo.
+- Labels, nav, column headers: `label-caps` utility (= `text-xs uppercase tracking-widest text-zinc-500`).
+- Thin borders `border-zinc-100/200`, at most `shadow-sm`. Accent blocks (KPIs, highlights): `bg-warm` (#F0E8D4).
+- Buttons: `<Button>` default = black uppercase; `variant="outline"` = white with black border; `secondary` for
+  quiet actions. Status badges: `<Tag tone=…>` — red overdue, amber this week, grey planned, green sent.
+- Charts: black/grey with the beige accent; legend + table view for multi-series.
+- Mobile first: she uses it on her phone between clients. Bottom nav with central "+ Visite"; adding a visit must
+  stay ≤ 4 taps + choosing the service. Check 375px and 1440px.
+- No animations libraries (GSAP/framer-motion), no dark mode, no brand colour changes.
