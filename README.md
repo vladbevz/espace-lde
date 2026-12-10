@@ -9,7 +9,7 @@
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000 → /login, будь-які email/пароль
+npm run dev        # http://localhost:3000 → /login, локально: test@local / test
 npm test           # vitest: логіка нагадувань, імпорт Planity, експорт, статистика
 npm run lint
 npm run build
@@ -40,7 +40,7 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
 | `lib/import/first-names.ts` | список поширених імен для розбору поля «Nom» (без даних клієнток) |
 | `lib/stats.ts`, `lib/export.ts` | агрегації для статистики; CSV + ZIP експорт |
 | `components/views/*` | сторінки (клієнтські компоненти) |
-| `app/(app)/*` | маршрути за `proxy.ts` (mock-авторизація через cookie `lymar_demo`) |
+| `app/(app)/*` | маршрути за `proxy.ts` (вхід: один акаунт з env `AUTH_EMAIL`/`AUTH_PASSWORD`/`AUTH_SECRET`, підписаний httpOnly cookie `lymar_session`, див. `lib/auth.ts`) |
 
 ## Дані
 
@@ -121,7 +121,7 @@ UI працює **тільки** через `Repository` (`lib/data`), тому 
    `init()` — перевірка сесії, `isReady()`, `subscribe()`/`version()` — збільшувати лічильник після мутацій
    (або на Supabase Realtime).
 3. У `lib/data/index.ts` замінити `mockRepository` на `supabaseRepository`. Компоненти не змінюються.
-4. `proxy.ts` і `app/login/login-form.tsx`: cookie `lymar_demo` → Supabase Auth (`@supabase/ssr`).
+4. `proxy.ts`, `lib/auth.ts`, `app/api/login` і `app/login/login-form.tsx`: cookie `lymar_session` → Supabase Auth (`@supabase/ssr`).
 5. Листи: `sendReminders`/`sendTestEmail` → Resend; HTML-версію зробити з `components/emails/email-frame.tsx`.
    Автовідправка — щоденний cron, що викликає `computeReminders` і надсилає `prevu` з `autoSend: true`.
 6. Дані: перенести з `localStorage` (експорт ZIP → одноразовий скрипт) або повторно імпортувати файл Planity

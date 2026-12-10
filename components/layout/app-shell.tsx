@@ -12,7 +12,6 @@ import { RepositoryInit } from "@/components/layout/data-gate";
 import { NAV_ITEMS, isActive } from "@/components/layout/nav-items";
 import { useRepoQuery, useToday } from "@/hooks/use-repository";
 import { reminderGroup } from "@/lib/reminders";
-import { DEMO_COOKIE } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -43,8 +42,10 @@ function WithPathname({ render }: { render: (pathname: string) => React.ReactNod
 function useLogout() {
   const router = useRouter();
   return () => {
-    document.cookie = `${DEMO_COOKIE}=; Max-Age=0; path=/; SameSite=Lax`;
-    router.replace("/login");
+    void fetch("/api/logout", { method: "POST" }).finally(() => {
+      router.replace("/login");
+      router.refresh();
+    });
   };
 }
 

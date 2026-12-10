@@ -6,19 +6,35 @@ import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/common";
-import { DEMO_COOKIE } from "@/lib/auth";
 
 export function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [error, setError] = React.useState("");
+  const [pending, setPending] = React.useState(false);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    // Mock: any credentials open the demo. Stage 2: Supabase Auth.
-    document.cookie = `${DEMO_COOKIE}=1; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax`;
-    router.replace("/");
-    router.refresh();
+    setPending(true);
+    setError("");
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!res.ok) {
+        setError("E-mail ou mot de passe incorrect.");
+        return;
+      }
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setError("Connexion impossible. Vérifiez votre réseau.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -41,13 +57,18 @@ export function LoginForm() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </Field>
-          <Button type="submit" size="lg" className="mt-2 w-full">
-            Se connecter
+          {error && (
+            <p role="alert" className="text-sm text-red-700">
+              {error}
+            </p>
+          )}
+          <Button type="submit" size="lg" className="mt-2 w-full" disabled={pending}>
+            {pending ? "Connexion…" : "Se connecter"}
           </Button>
         </form>
       </div>
       <p className="mt-6 max-w-sm text-center text-xs text-zinc-400">
-        Version de test : n&apos;importe quels identifiants ouvrent l&apos;espace. Les données restent dans ce navigateur.
+        Les données restent dans ce navigateur.
       </p>
     </main>
   );
