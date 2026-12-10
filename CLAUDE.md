@@ -4,11 +4,13 @@
 
 Private back-office (mini-CRM) for Anastasiia Lymar, permanent make-up artist (Lymar Dermo Esthetic,
 Saint-Georges-de-Didonne). Deployed at `espace.lymardermoesthetic.fr`; the public site is the separate repo
-`vladbevz/lymar`. Goal: log visits (manually or imported from Planity, ~700 clients) and let the app compute
+`vladbevz/lymar`. Goal: log visits (entered by her in the app; existing ~700 clients and her paper visit history are loaded
+straight into the database in stage 2) and let the app compute
 who needs a reminder (missed correction, renewal, thank-you + review, birthday), later sending e-mails.
 
 **Current stage: 1 — UI, data in the browser (localStorage).** No database, API, real e-mails, SMS, cron or real auth.
-The app starts empty; real clients come from the Planity client-file import (Paramètres → Import).
+The app starts empty. There is **no import and no "erase everything" in the UI** (her decision): existing data goes
+directly into Supabase.
 Stage 2 = Supabase + Resend (see README "Етап 2").
 
 ## Commands
@@ -35,12 +37,16 @@ Stage 2 = Supabase + Resend (see README "Етап 2").
   E-mails are automatic, so the UI never asks her to send: reminders are grouped by `reminderGroup()` (à contacter /
   prochains / traités) with at most one action per row. Grids that hold long text need `grid-cols-[minmax(0,1fr)]`
   (or `min-w-0`) or they overflow at 375px.
+  **Money only in Statistiques**: no prices or totals in lists, client cards, dashboard or the visit wizard (the client
+  is often next to the screen); price inputs stay behind a "Prix différent ? / Modifier le prix" link.
+  Visits are fixed from the client card: tap → `EditVisitDialog` (`repository.updateVisit` keeps the id).
 - **Real client data lives in the user's browser.** Never bump `version` in `lib/data/demo-store.ts` (it wipes it):
   write a `migrate` that transforms the stored data instead. Reminder rule changes need no migration (computed).
 - **Never commit or bundle real client data** (Planity exports, backups, real names in tests or fixtures): anything in
   the code or `public/` is publicly downloadable. Tests use fictional names only. See `.gitignore`.
-- Planity client import: pure logic in `lib/import/planity-clients.ts` (`parsePlanityClients`, `planClientImport`),
-  tested in `planity-clients.test.ts`; the repository only applies the plan. Re-import must stay idempotent.
+- Planity parsing (`lib/import/`, tested) is kept for the stage-2 migration script only; it is not wired to the UI.
+- Test data: `lib/data/demo-data.ts` (fictional names, `example.com`, ARCEP fiction phones 06 39 98, ids `demo-`);
+  add/remove from Paramètres. Removal must only touch `demo-` records. Drop it with stage 2.
 
 ## Language
 
@@ -60,7 +66,7 @@ Stage 2 = Supabase + Resend (see README "Етап 2").
 - Charts: black/grey with the beige accent; legend + table view for multi-series.
 - Mobile first: she uses it on her phone between clients. Bottom nav with central "+ Visite". Adding a visit is a
   step-by-step wizard (`components/visits/new-visit-dialog.tsx`): one question per screen with big buttons —
-  Pour qui ? (existante / nouvelle) → cliente → zone → prestation → vérifier (type, date, prix as chips) → Enregistrer.
+  Pour qui ? (existante / nouvelle) → cliente → zone → prestation → vérifier (type, date as chips) → Enregistrer.
   Keep it one tap per step; shortcuts (pending free retouche, single-service zone, opened from a client card) skip steps.
   Check 375px and 1440px.
 - No animations libraries (GSAP/framer-motion), no dark mode, no brand colour changes.

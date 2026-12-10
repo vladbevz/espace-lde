@@ -19,10 +19,6 @@ const DAYS_PER_MONTH = 30.4375;
 const toWeeks = (d: number | null) => (d == null ? null : Math.round(d / 7));
 const toMonths = (d: number | null) => (d == null ? null : Math.round(d / DAYS_PER_MONTH));
 
-function price(p: Prestation) {
-  return p.priceMax && p.priceMax !== p.priceMin ? `${p.priceMin}–${p.priceMax} €` : `${p.priceMin} €`;
-}
-
 function delays(p: Prestation) {
   const parts: string[] = [];
   if (p.includesCorrection) parts.push(p.correctionDelayDays != null ? `retouche à ${toWeeks(p.correctionDelayDays)} sem.` : "pas de rappel de retouche");
@@ -39,7 +35,7 @@ export function Prestations() {
 
   return (
     <>
-      <PageHeader eyebrow="Catalogue" title="Prestations" description="Touchez une prestation pour changer son prix ou le moment où partent ses rappels." />
+      <PageHeader eyebrow="Catalogue" title="Prestations" description="Touchez une prestation pour régler le moment où partent ses rappels." />
 
       {toConfirm.length > 0 && (
         <div className="mb-6 flex flex-col gap-3 border border-amber-300 bg-amber-50/40 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
@@ -83,7 +79,6 @@ export function Prestations() {
                           </div>
                         )}
                       </div>
-                      <span className="shrink-0 text-sm text-black tabular-nums">{price(p)}</span>
                       <ChevronRight className="size-4 shrink-0 text-zinc-400" />
                     </button>
                   </li>
@@ -111,6 +106,7 @@ function PrestationForm({ prestation: p, onDone }: { prestation: Prestation; onD
   const [weeks, setWeeks] = React.useState(String(toWeeks(p.correctionDelayDays) ?? ""));
   const [months, setMonths] = React.useState(String(toMonths(p.renewalDelayDays) ?? ""));
   const [active, setActive] = React.useState(p.active);
+  const [showPrice, setShowPrice] = React.useState(false);
   const valid = num(priceMin) != null && !Number.isNaN(num(priceMin));
 
   async function save() {
@@ -144,14 +140,6 @@ function PrestationForm({ prestation: p, onDone }: { prestation: Prestation; onD
         <DialogTitle className="pr-8 font-heading text-2xl font-normal">{p.name}</DialogTitle>
         <DialogDescription className="mt-1">Les rappels déjà calculés suivront les nouveaux délais.</DialogDescription>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Prix (€)" htmlFor="pf-min">
-          <Input id="pf-min" type="number" inputMode="numeric" min={0} step={5} value={priceMin} onChange={(e) => setPriceMin(e.target.value)} />
-        </Field>
-        <Field label="Jusqu'à (€)" htmlFor="pf-max" hint="Si le prix varie">
-          <Input id="pf-max" type="number" inputMode="numeric" min={0} step={5} placeholder="—" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} />
-        </Field>
-      </div>
       {p.includesCorrection && (
         <Field label="Retouche à faire après (semaines)" htmlFor="pf-weeks" hint="Si la retouche n'est pas faite 3 semaines après ce délai, la cliente reçoit un rappel. Vide = pas de rappel.">
           <Input id="pf-weeks" type="number" inputMode="numeric" min={0} value={weeks} onChange={(e) => setWeeks(e.target.value)} />
@@ -160,6 +148,20 @@ function PrestationForm({ prestation: p, onDone }: { prestation: Prestation; onD
       <Field label="Rappel d'entretien après (mois)" htmlFor="pf-months" hint="Compté depuis la dernière séance sur la zone. Vide = pas de rappel.">
         <Input id="pf-months" type="number" inputMode="numeric" min={0} value={months} onChange={(e) => setMonths(e.target.value)} />
       </Field>
+      {showPrice ? (
+        <div className="grid grid-cols-2 gap-3 border-t border-zinc-100 pt-4">
+          <Field label="Tarif habituel (€)" htmlFor="pf-min" hint="Pour les statistiques">
+            <Input id="pf-min" type="number" inputMode="numeric" min={0} step={5} value={priceMin} onChange={(e) => setPriceMin(e.target.value)} />
+          </Field>
+          <Field label="Jusqu'à (€)" htmlFor="pf-max" hint="Si le prix varie">
+            <Input id="pf-max" type="number" inputMode="numeric" min={0} step={5} placeholder="—" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} />
+          </Field>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setShowPrice(true)} className="justify-self-start text-sm text-zinc-500 underline hover:text-black">
+          Modifier le tarif
+        </button>
+      )}
       <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-zinc-100 pt-4 text-sm text-black">
         <span>
           Proposée dans « Nouvelle visite »

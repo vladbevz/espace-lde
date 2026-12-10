@@ -1,17 +1,10 @@
-import { computeReminders, newReminders, suggestVisit, toISODate } from "../reminders";
+import { computeReminders, newReminders, toISODate } from "../reminders";
 import { composeEmail, reminderVars, SAMPLE_VARS } from "../emails";
-import { matchPrestation, normalize, type PlanityRow } from "../import/planity";
-import { planClientImport, phoneKey } from "../import/planity-clients";
 import type { Client, EmailLog, Reminder, Visit } from "../types";
 import { useDemoStore } from "./demo-store";
 import { initialData, type AppData } from "./initial-data";
-import type {
-  ClientInput,
-  ImportPreview,
-  ImportPreviewRow,
-  Repository,
-  VisitInput,
-} from "./repository";
+import { buildDemoData, isDemoId } from "./demo-data";
+import type { ClientInput, Repository, VisitInput } from "./repository";
 
 // Repository backed by zustand + localStorage. Async on purpose: the Supabase version
 // will be async too, so the UI already handles promises.
@@ -55,51 +48,6 @@ useDemoStore.subscribe(() => {
   version += 1;
   listeners.forEach((l) => l());
 });
-
-const sameKey = (a: string | null, b: string | null) => !!a && !!b && normalize(a) === normalize(b);
-
-function findClient(clients: Client[], row: PlanityRow): Client | undefined {
-  return clients.find(
-    (c) =>
-      !c.deletedAt &&
-      ((row.email && sameKey(c.email, row.email)) ||
-        (row.phone && phoneKey(c.phone) === phoneKey(row.phone)) ||
-        (sameKey(c.firstName, row.firstName) && sameKey(c.lastName, row.lastName))),
-  );
-}
-
-function buildImportPreview(d: AppData, rows: PlanityRow[]): ImportPreview {
-  const seenVisits = new Set(d.visits.map((v) => `${v.clientId}|${v.date}|${v.prestationId}`));
-  const newClientKeys = new Map<string, string>(); // name key → pseudo id
-  const out: ImportPreviewRow[] = [];
-
-  for (const row of rows) {
-    const prestation = matchPrestation(row.prestation, d.prestations);
-    const existing = findClient(d.clients, row);
-    const nameKey = `${normalize(row.firstName)}|${normalize(row.lastName)}`;
-    const clientId = existing?.id ?? newClientKeys.get(nameKey) ?? `new:${nameKey}`;
-    const visitKey = `${clientId}|${row.date}|${prestation?.id}`;
-
-    let status: ImportPreviewRow["status"];
-    if (!prestation) status = "inconnue";
-    else if (seenVisits.has(visitKey)) status = "doublon";
-    else status = existing ? "existante" : "nouvelle";
-
-    if (!existing) newClientKeys.set(nameKey, clientId);
-    if (prestation) seenVisits.add(visitKey);
-    out.push({ row, status, clientId: existing?.id ?? null, prestationId: prestation?.id ?? null });
-  }
-
-  const importable = out.filter((r) => r.status === "nouvelle" || r.status === "existante");
-  return {
-    rows: out,
-    clientsFound: new Set(out.map((r) => r.clientId ?? `${normalize(r.row.firstName)}|${normalize(r.row.lastName)}`)).size,
-    newClients: newClientKeys.size,
-    visits: importable.length,
-    duplicates: out.filter((r) => r.status === "doublon").length,
-    unknownPrestations: out.filter((r) => r.status === "inconnue").length,
-  };
-}
 
 export const mockRepository: Repository = {
   async init() {
@@ -168,6 +116,15 @@ export const mockRepository: Repository = {
     mutate((d) => ({ ...d, visits: [...d.visits, visit] }));
     const after = remindersFor(data());
     return { visit, newReminders: newReminders(before, after).filter((r) => r.clientId === input.clientId) };
+  },
+  async updateVisit(id, patch) {
+    let updated: Visit | undefined;
+    mutate((d) => ({
+      ...d,
+      visits: d.visits.map((v) => (v.id === id ? (updated = { ...v, ...patch }) : v)),
+    }));
+    if (!updated) throw new Error("Visite introuvable");
+    return updated;
   },
   async deleteVisit(id) {
     mutate((d) => ({ ...d, visits: d.visits.filter((v) => v.id !== id) }));
@@ -259,90 +216,7 @@ export const mockRepository: Repository = {
     return data().settings;
   },
 
-  // ---------------- Import / export
-  async previewImport(rows) {
-    return buildImportPreview(data(), rows);
-  },
-  async importPlanity(rows) {
-    const d = data();
-    const preview = buildImportPreview(d, rows);
-    const created = new Map<string, Client>();
-    const clients: Client[] = [];
-    const visits: Visit[] = [];
-
-    const importable = preview.rows
-      .filter((r) => r.status === "nouvelle" || r.status === "existante")
-      .sort((a, b) => a.row.date.localeCompare(b.row.date));
-
-    for (const r of importable) {
-      const prestation = d.prestations.find((p) => p.id === r.prestationId)!;
-      let clientId = r.clientId;
-      if (!clientId) {
-        const key = `${normalize(r.row.firstName)}|${normalize(r.row.lastName)}`;
-        let c = created.get(key);
-        if (!c) {
-          c = {
-            id: uid("cli"),
-            firstName: r.row.firstName,
-            lastName: r.row.lastName,
-            email: r.row.email,
-            phone: r.row.phone,
-            birthDate: null,
-            notes: "",
-            // Existing customers, analogous services (CNIL "soft opt-in"): every e-mail
-            // carries an unsubscribe link, which turns consent off.
-            marketingConsent: true,
-            consentDate: today(),
-            source: "planity",
-            createdAt: now(),
-            deletedAt: null,
-          };
-          created.set(key, c);
-          clients.push(c);
-        }
-        clientId = c.id;
-      }
-      // Same rule as manual entry: a same-zone visit after an uncorrected procedure is its correction.
-      const s = suggestVisit(clientId, prestation, r.row.date, [...d.visits, ...visits], d.prestations);
-      visits.push({
-        id: uid("vis"),
-        clientId,
-        prestationId: s.prestationId,
-        date: r.row.date,
-        type: s.type,
-        price: s.type === "correction" ? 0 : (r.row.price ?? s.price),
-        notes: "",
-        source: "planity",
-      });
-    }
-
-    mutate((x) => ({ ...x, clients: [...x.clients, ...clients], visits: [...x.visits, ...visits] }));
-    return { clientsCreated: clients.length, visitsCreated: visits.length, skipped: preview.rows.length - visits.length };
-  },
-  async previewClientImport(rows) {
-    return planClientImport(rows, data().clients);
-  },
-  async importClients(rows) {
-    const plan = planClientImport(rows, data().clients);
-    const created: Client[] = plan.create.map((c) => ({
-      id: uid("cli"),
-      ...c,
-      birthDate: null,
-      // Existing customers, analogous services (CNIL "soft opt-in"): every e-mail
-      // carries an unsubscribe link, which turns consent off.
-      marketingConsent: true,
-      consentDate: today(),
-      source: "planity",
-      createdAt: c.createdAt ? `${c.createdAt}T12:00:00.000Z` : now(),
-      deletedAt: null,
-    }));
-    const patches = new Map(plan.update.map((u) => [u.id, u.patch]));
-    mutate((d) => ({
-      ...d,
-      clients: [...d.clients.map((c) => (patches.has(c.id) ? { ...c, ...patches.get(c.id) } : c)), ...created],
-    }));
-    return { created: created.length, updated: patches.size, skipped: plan.rows.length - plan.counts.nouvelle - plan.counts.existante };
-  },
+  // ---------------- Export
   async exportAll() {
     const d = data();
     return {
@@ -353,9 +227,37 @@ export const mockRepository: Repository = {
       emailLogs: d.emailLogs,
     };
   },
-  async resetData() {
-    cache = null;
-    useDemoStore.getState().setData(initialData(), today());
+  // ---------------- Test data
+  async hasDemoData() {
+    return data().clients.some((c) => isDemoId(c.id));
+  },
+  async addDemoData() {
+    const demo = buildDemoData(today(), data().prestations);
+    mutate((d) => ({
+      ...d,
+      // Replace any earlier test set, keep every real entry
+      clients: [...d.clients.filter((c) => !isDemoId(c.id)), ...demo.clients],
+      visits: [...d.visits.filter((v) => !isDemoId(v.id)), ...demo.visits],
+    }));
+    return { clients: demo.clients.length, visits: demo.visits.length };
+  },
+  async removeDemoData() {
+    mutate((d) => {
+      const demoVisits = new Set(d.visits.filter((v) => isDemoId(v.id) || isDemoId(v.clientId)).map((v) => v.id));
+      return {
+        ...d,
+        clients: d.clients.filter((c) => !isDemoId(c.id)),
+        visits: d.visits.filter((v) => !demoVisits.has(v.id)),
+        emailLogs: d.emailLogs.filter((l) => !isDemoId(l.clientId)),
+        // Reminder ids are "type:anchorId" (visit id, or client id for birthdays)
+        reminderStatuses: Object.fromEntries(
+          Object.entries(d.reminderStatuses).filter(([id]) => {
+            const anchor = id.slice(id.indexOf(":") + 1);
+            return !isDemoId(anchor) && !demoVisits.has(anchor);
+          }),
+        ),
+      };
+    });
   },
 
   subscribe(listener) {

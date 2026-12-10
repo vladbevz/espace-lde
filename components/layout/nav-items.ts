@@ -1,7 +1,6 @@
 import {
   BarChart3,
   Bell,
-  FileUp,
   History,
   LayoutDashboard,
   Mail,
@@ -33,7 +32,6 @@ export const SETTINGS_SECTIONS: NavItem[] = [
   { href: "/parametres", label: "Général", icon: Settings },
   { href: "/emails", label: "Modèles d'e-mails", icon: Mail },
   { href: "/historique", label: "Historique des envois", icon: History },
-  { href: "/import", label: "Import Planity", icon: FileUp },
 ];
 
 export function isActive(pathname: string, href: string): boolean {

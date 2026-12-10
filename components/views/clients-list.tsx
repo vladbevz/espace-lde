@@ -8,22 +8,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState, Loading, NativeSelect, PageHeader, Tag } from "@/components/common";
+import { Monogram } from "@/components/clients/monogram";
 import { useRepoQuery, useToday } from "@/hooks/use-repository";
 import { clientMatches } from "@/lib/search";
 import { zoneKeyOf } from "@/lib/reminders";
 import { ZONE_LABELS } from "@/lib/data/seed-prestations";
-import { formatDate, formatEuro, fullName } from "@/lib/format";
+import { formatDate, fullName } from "@/lib/format";
 import type { Client, Prestation, Visit } from "@/lib/types";
 
 const PAGE_SIZE = 20;
 
-type SortKey = "nom" | "derniere" | "ca" | "recent";
+type SortKey = "nom" | "derniere" | "recent";
 
 interface Row {
   client: Client;
   lastVisit: string | null;
   visits: number;
-  total: number;
   zones: Set<string>;
   prestationIds: Set<string>;
 }
@@ -31,13 +31,12 @@ interface Row {
 function buildRows(clients: Client[], visits: Visit[], prestations: Prestation[]): Row[] {
   const byId = new Map(prestations.map((p) => [p.id, p]));
   const rows = new Map<string, Row>(
-    clients.map((c) => [c.id, { client: c, lastVisit: null, visits: 0, total: 0, zones: new Set(), prestationIds: new Set() }]),
+    clients.map((c) => [c.id, { client: c, lastVisit: null, visits: 0, zones: new Set(), prestationIds: new Set() }]),
   );
   for (const v of visits) {
     const row = rows.get(v.clientId);
     if (!row) continue;
     row.visits += 1;
-    row.total += v.price;
     if (!row.lastVisit || v.date > row.lastVisit) row.lastVisit = v.date;
     const p = byId.get(v.prestationId);
     if (p) {
@@ -83,7 +82,6 @@ export function ClientsList() {
         (a.client.lastName || a.client.firstName).localeCompare(b.client.lastName || b.client.firstName, "fr") ||
         a.client.firstName.localeCompare(b.client.firstName, "fr"),
       derniere: (a, b) => (b.lastVisit ?? "").localeCompare(a.lastVisit ?? ""),
-      ca: (a, b) => b.total - a.total,
       recent: (a, b) => b.client.createdAt.localeCompare(a.client.createdAt),
     };
     return out.sort(cmp[sort]);
@@ -143,7 +141,6 @@ export function ClientsList() {
           <NativeSelect value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Trier">
             <option value="nom">Trier par nom</option>
             <option value="derniere">Trier par dernière visite</option>
-            <option value="ca">Trier par CA total</option>
             <option value="recent">Ajoutées récemment</option>
           </NativeSelect>
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-700 md:col-span-2">
@@ -180,61 +177,13 @@ export function ClientsList() {
         <EmptyState title="Aucune cliente">Modifiez la recherche ou les filtres.</EmptyState>
       ) : (
         <>
-          {/* Mobile: cards */}
-          <ul className="divide-y divide-zinc-100 border-y border-zinc-100 md:hidden">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 xl:grid-cols-3">
             {visible.map((r) => (
               <li key={r.client.id}>
-                <Link href={`/clients/${r.client.id}`} className="block py-3 active:bg-warm/50">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-medium text-black">{fullName(r.client)}</span>
-                    <span className="text-xs text-zinc-500 tabular-nums">{r.lastVisit ? formatDate(r.lastVisit) : "—"}</span>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between gap-2 text-xs text-zinc-500">
-                    <span className="truncate">{r.client.phone ?? r.client.email ?? "Aucun contact"}</span>
-                    <ZoneTags zones={r.zones} />
-                  </div>
-                </Link>
+                <ClientCard row={r} />
               </li>
             ))}
           </ul>
-
-          {/* Desktop: table */}
-          <table className="hidden w-full text-sm md:table">
-            <thead>
-              <tr className="border-b border-zinc-200 text-left">
-                {["Cliente", "Contact", "Zones", "Dernière visite", "Visites", "CA total"].map((h, i) => (
-                  <th key={h} className={`label-caps py-2 pr-3 font-normal ${i >= 4 ? "text-right" : ""}`}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((r) => (
-                <tr key={r.client.id} className="border-b border-zinc-100 hover:bg-zinc-50">
-                  <td className="py-2.5 pr-3">
-                    <Link href={`/clients/${r.client.id}`} className="font-medium text-black hover:underline">
-                      {r.client.lastName} {r.client.firstName}
-                    </Link>
-                    <span className="ml-2 inline-flex gap-1 align-middle">
-                      {!r.client.email && <Tag tone="red">Sans e-mail</Tag>}
-                      {r.client.email && !r.client.marketingConsent && <Tag tone="amber">Sans consent.</Tag>}
-                    </span>
-                  </td>
-                  <td className="py-2.5 pr-3 text-xs text-zinc-500">
-                    <div>{r.client.phone ?? "—"}</div>
-                    <div className="max-w-[220px] truncate">{r.client.email ?? ""}</div>
-                  </td>
-                  <td className="py-2.5 pr-3">
-                    <ZoneTags zones={r.zones} />
-                  </td>
-                  <td className="py-2.5 pr-3 text-zinc-600 tabular-nums">{r.lastVisit ? formatDate(r.lastVisit) : "—"}</td>
-                  <td className="py-2.5 pr-3 text-right tabular-nums">{r.visits}</td>
-                  <td className="py-2.5 text-right tabular-nums">{formatEuro(r.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
 
           <div className="mt-5 flex items-center justify-between">
             <p className="text-xs text-zinc-500">
@@ -255,6 +204,32 @@ export function ClientsList() {
   );
 }
 
+function ClientCard({ row }: { row: Row }) {
+  const { client } = row;
+  return (
+    <Link
+      href={`/clients/${client.id}`}
+      className="flex h-full items-start gap-3 border border-zinc-200 bg-white p-4 shadow-sm transition-colors hover:border-black active:bg-warm/50"
+    >
+      <Monogram client={client} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-medium text-black">{fullName(client)}</span>
+        <span className="mt-0.5 block truncate text-xs text-zinc-500">{client.phone ?? client.email ?? "Aucun contact"}</span>
+        <span className="mt-2 flex flex-wrap items-center gap-1">
+          <ZoneTags zones={row.zones} />
+          {!client.email && <Tag tone="red">Sans e-mail</Tag>}
+        </span>
+        <span className="mt-2 block text-xs text-zinc-500">
+          {row.lastVisit
+            ? `${row.visits} visite${row.visits > 1 ? "s" : ""} · dernière le ${formatDate(row.lastVisit)}`
+            : "Aucune visite"}
+        </span>
+      </span>
+      <ChevronRight className="mt-1 size-4 shrink-0 text-zinc-400" />
+    </Link>
+  );
+}
+
 function FilterCheck({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
   return (
     <label className="flex cursor-pointer items-center gap-2">
@@ -267,10 +242,10 @@ function FilterCheck({ checked, onChange, children }: { checked: boolean; onChan
 function ZoneTags({ zones }: { zones: Set<string> }) {
   const named = [...zones].filter((z) => ZONE_LABELS[z]);
   return (
-    <span className="flex flex-wrap justify-end gap-1 md:justify-start">
+    <>
       {named.slice(0, 3).map((z) => (
         <Tag key={z}>{ZONE_LABELS[z]}</Tag>
       ))}
-    </span>
+    </>
   );
 }

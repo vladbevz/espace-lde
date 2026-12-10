@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   title: { default: "Espace Pro — Lymar Dermo Esthetic", template: "%s — Espace Pro Lymar" },
   description: "Espace professionnel privé de Lymar Dermo Esthetic.",
   robots: { index: false, follow: false },
+  appleWebApp: { title: "Lymar", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

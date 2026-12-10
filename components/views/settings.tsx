@@ -1,11 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Download, RotateCcw, Save } from "lucide-react";
+import { Download, FlaskConical, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Field, Loading, PageHeader, Section, SectionTitle } from "@/components/common";
 import { repository } from "@/lib/data";
 import { SettingsTabs } from "@/components/layout/settings-tabs";
@@ -23,6 +22,7 @@ export function Settings() {
       <div className="grid max-w-3xl gap-6">
         <SettingsForm key={JSON.stringify(settings)} settings={settings} />
         <DataSection />
+        <DemoDataSection />
       </div>
     </>
   );
@@ -68,7 +68,6 @@ function SettingsForm({ settings }: { settings: SettingsT }) {
 
 function DataSection() {
   const today = useToday();
-  const [confirm, setConfirm] = React.useState(false);
 
   async function exportAll() {
     const bundle = await repository.exportAll();
@@ -85,51 +84,54 @@ function DataSection() {
   return (
     <Section>
       <SectionTitle>Données</SectionTitle>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 border-b border-zinc-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm text-black">Exporter toutes les données</p>
-            <p className="text-xs text-zinc-500">Une archive ZIP de fichiers CSV (séparateur « ; », compatible Excel).</p>
-          </div>
-          <Button variant="outline" onClick={exportAll}>
-            <Download />
-            Exporter (CSV)
-          </Button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm text-black">Exporter toutes les données</p>
+          <p className="text-xs text-zinc-500">Une archive ZIP de fichiers CSV (séparateur « ; », compatible Excel).</p>
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm text-black">Effacer toutes les données</p>
-            <p className="text-xs text-zinc-500">Supprime clientes, visites et historique de ce navigateur. Exportez-les d&apos;abord.</p>
-          </div>
-          <Button variant="destructive" onClick={() => setConfirm(true)}>
-            <RotateCcw />
-            Tout effacer
-          </Button>
-        </div>
+        <Button variant="outline" onClick={exportAll}>
+          <Download />
+          Exporter (CSV)
+        </Button>
       </div>
-
-      <Dialog open={confirm} onOpenChange={setConfirm}>
-        <DialogContent className="p-5 sm:max-w-md sm:p-6">
-          <DialogTitle className="font-heading text-2xl font-normal">Tout effacer ?</DialogTitle>
-          <DialogDescription>Toutes les clientes, visites et modifications enregistrées dans ce navigateur seront définitivement perdues.</DialogDescription>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onClick={() => setConfirm(false)}>
-              Annuler
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={async () => {
-                await repository.resetData();
-                setConfirm(false);
-                toast.success("Toutes les données ont été effacées");
-              }}
-            >
-              <RotateCcw />
-              Effacer définitivement
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </Section>
   );
+}
+
+/** Stage 1 only: fictional clients for trying the app. Real entries are never touched. */
+function DemoDataSection() {
+  const hasDemo = useRepoQuery((r) => r.hasDemoData());
+  return (
+    <Section>
+      <SectionTitle>Données de test</SectionTitle>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-zinc-500">
+          30 clientes fictives avec leurs visites, pour essayer l&apos;application. Vos vraies fiches ne sont jamais modifiées.
+        </p>
+        {hasDemo ? (
+          <Button
+            variant="outline"
+            className="shrink-0"
+            onClick={async () => {
+              await repository.removeDemoData();
+              toast.success("Données de test retirées");
+            }}
+          >
+            <FlaskConical />
+            Retirer les données de test
+          </Button>
+        ) : (
+          <Button variant="outline" className="shrink-0" onClick={addDemoData}>
+            <FlaskConical />
+            Ajouter des données de test
+          </Button>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+export async function addDemoData() {
+  const r = await repository.addDemoData();
+  toast.success("Données de test ajoutées", { description: `${r.clients} clientes fictives, ${r.visits} visites` });
 }

@@ -8,10 +8,6 @@ import type {
   Settings,
   Visit,
 } from "../types";
-import type { PlanityRow } from "../import/planity";
-import type { ClientImportPlan, PlanityClientRow } from "../import/planity-clients";
-
-export type { ClientImportPlan, ClientImportRow, ClientImportStatus, PlanityClientRow } from "../import/planity-clients";
 
 // The single data-access contract used by every page and component.
 // Today it is backed by zustand + localStorage (mock-repository.ts); stage 2 swaps it
@@ -40,36 +36,6 @@ export interface EmailPreview {
 
 export interface SendResult {
   sent: number;
-  skipped: number;
-}
-
-export type ImportRowStatus = "nouvelle" | "existante" | "doublon" | "inconnue";
-
-export interface ImportPreviewRow {
-  row: PlanityRow;
-  status: ImportRowStatus;
-  clientId: string | null; // existing client when matched
-  prestationId: string | null;
-}
-
-export interface ImportPreview {
-  rows: ImportPreviewRow[];
-  clientsFound: number;
-  newClients: number;
-  visits: number;
-  duplicates: number;
-  unknownPrestations: number;
-}
-
-export interface ImportResult {
-  clientsCreated: number;
-  visitsCreated: number;
-  skipped: number;
-}
-
-export interface ClientImportResult {
-  created: number;
-  updated: number;
   skipped: number;
 }
 
@@ -102,6 +68,8 @@ export interface Repository {
   // Visits
   listVisits(filter?: { clientId?: string }): Promise<Visit[]>;
   addVisit(input: VisitInput): Promise<AddVisitResult>;
+  /** Fixes a mistake; the id is kept, so stored reminder statuses stay attached. */
+  updateVisit(id: string, patch: Partial<Omit<VisitInput, "clientId" | "source">>): Promise<Visit>;
   deleteVisit(id: string): Promise<void>;
 
   // Catalogue
@@ -124,16 +92,13 @@ export interface Repository {
   getSettings(): Promise<Settings>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
 
-  // Import / export
-  /** Planity appointment export (one row per visit). */
-  previewImport(rows: PlanityRow[]): Promise<ImportPreview>;
-  importPlanity(rows: PlanityRow[]): Promise<ImportResult>;
-  /** Planity client file (one row per client, no visits). */
-  previewClientImport(rows: PlanityClientRow[]): Promise<ClientImportPlan>;
-  importClients(rows: PlanityClientRow[]): Promise<ClientImportResult>;
+  // Export (existing clients and visit history are loaded straight into the database, not from the UI)
   exportAll(): Promise<ExportBundle>;
-  /** Erases every client, visit and sent e-mail; keeps nothing but the default catalogue and templates. */
-  resetData(): Promise<void>;
+
+  // Fictional test data (ids start with "demo-"); removing it never touches real entries.
+  hasDemoData(): Promise<boolean>;
+  addDemoData(): Promise<{ clients: number; visits: number }>;
+  removeDemoData(): Promise<void>;
 
   /** Change notifications: hooks refetch when they fire. */
   subscribe(listener: () => void): () => void;

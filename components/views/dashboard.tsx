@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, FileUp, Mail, Plus } from "lucide-react";
+import { ArrowRight, FlaskConical, Mail, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Loading, PageHeader, Section, SectionTitle } from "@/components/common";
 import { ReminderList, useReminderLookups } from "@/components/reminders/reminder-list";
 import { useNewVisit } from "@/components/visits/new-visit-dialog";
+import { addDemoData } from "@/components/views/settings";
 import { useRepoQuery, useToday } from "@/hooks/use-repository";
 import { reminderGroup } from "@/lib/reminders";
-import { formatDate, formatDateLong, formatEuro, fullName } from "@/lib/format";
+import { formatDate, formatDateLong, fullName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function Kpi({ label, value, hint, href, alert }: { label: string; value: string | number; hint?: string; href?: string; alert?: boolean }) {
@@ -53,17 +54,15 @@ export function Dashboard() {
       </Button>
 
       {lookups.clients.size === 0 && (
-        <div className="mb-6 flex flex-col gap-4 bg-warm p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
-          <div>
-            <p className="font-heading text-2xl text-black">Commencez par vos clientes</p>
-            <p className="mt-1 max-w-xl text-sm text-zinc-700">
-              Importez le fichier clients exporté depuis Planity, puis enregistrez chaque visite avec « + Visite » :
-              les rappels se calculent tout seuls.
-            </p>
-          </div>
-          <Button render={<Link href="/import" />} nativeButton={false} className="shrink-0">
-            <FileUp />
-            Importer depuis Planity
+        <div className="mb-6 bg-warm p-5 md:p-6">
+          <p className="font-heading text-2xl text-black">Bienvenue</p>
+          <p className="mt-1 max-w-xl text-sm text-zinc-700">
+            Enregistrez chaque rendez-vous avec « Nouvelle visite » : la fiche cliente se crée au passage et les rappels se
+            calculent tout seuls.
+          </p>
+          <Button variant="outline" className="mt-4 bg-white" onClick={addDemoData}>
+            <FlaskConical />
+            Essayer avec des données de test
           </Button>
         </div>
       )}
@@ -110,10 +109,10 @@ export function Dashboard() {
                       )}
                       <span className="shrink-0 text-xs text-zinc-500 tabular-nums">{formatDate(v.date)}</span>
                     </div>
-                    <div className="mt-1 flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate text-xs text-zinc-500">{p?.name}</span>
-                      <span className="shrink-0 text-xs text-black tabular-nums">{v.price ? formatEuro(v.price) : "offerte"}</span>
-                    </div>
+                    <p className="mt-1 truncate text-xs text-zinc-500">
+                      {p?.name}
+                      {v.type === "correction" && " · retouche"}
+                    </p>
                   </li>
                 );
               })}

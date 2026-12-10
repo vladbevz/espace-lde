@@ -14,7 +14,7 @@ import { suggestVisit } from "@/lib/reminders";
 import { clientMatches } from "@/lib/search";
 import { CATEGORY_LABELS, CATEGORY_ORDER } from "@/lib/data/seed-prestations";
 import { REMINDER_TYPE_LABELS } from "@/lib/data/seed-templates";
-import { formatDate, formatEuro, formatPriceRange, fullName } from "@/lib/format";
+import { formatDate, formatEuro, fullName } from "@/lib/format";
 import type { Client, Prestation, PrestationCategory, Visit, VisitType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -176,7 +176,7 @@ function VisitWizard({ initialClientId, onDone }: { initialClientId?: string; on
               .filter((p) => p.category === category)
               .map((p) => (
                 <li key={p.id}>
-                  <ChoiceRow title={p.name} right={formatPriceRange(p.priceMin, p.priceMax)} onClick={() => pickPrestation(p.id)} />
+                  <ChoiceRow title={p.name} onClick={() => pickPrestation(p.id)} />
                 </li>
               ))}
           </ul>
@@ -242,7 +242,7 @@ function ChoiceRow({ title, sub, right, onClick, className }: { title: string; s
   );
 }
 
-function Chips<T extends string | number>({
+export function Chips<T extends string | number>({
   options,
   value,
   onChange,
@@ -453,7 +453,7 @@ function ZoneStep({
   );
 }
 
-function priceOptions(p: Prestation): number[] {
+export function priceOptions(p: Prestation): number[] {
   if (!p.priceMax || p.priceMax <= p.priceMin) return [p.priceMin];
   const span = p.priceMax - p.priceMin;
   const step = span / 10 <= 4 ? 10 : Math.ceil(span / 4 / 10) * 10;
@@ -490,6 +490,8 @@ function Summary({
   const options = priceOptions(prestation);
   const [priceChoice, setPriceChoice] = React.useState<number | null>(null);
   const [customPrice, setCustomPrice] = React.useState(false);
+  // Price stays out of sight (the client is often next to her): the usual price is used unless she opens it.
+  const [showPrice, setShowPrice] = React.useState(false);
   // When a retouche was suggested but she picks "la séance", fall back to the normal price
   const basePrice = suggestion.type === "correction" ? suggestVisit(client.id, prestation, date, [], prestations).price : suggestion.price;
   const price = type === "correction" ? 0 : (priceChoice ?? basePrice);
@@ -558,7 +560,7 @@ function Summary({
         {otherDate && <Input type="date" className="h-12 text-base" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} />}
       </div>
 
-      {type !== "correction" && (
+      {type !== "correction" && showPrice && (
         <div className="grid gap-2">
           <p className="label-caps text-[10px]">Prix</p>
           <Chips
@@ -587,20 +589,29 @@ function Summary({
         </div>
       )}
 
-      {showNotes ? (
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        {!showNotes && (
+          <button type="button" onClick={() => setShowNotes(true)} className="text-sm text-zinc-500 underline hover:text-black">
+            + Ajouter une note
+          </button>
+        )}
+        {type !== "correction" && !showPrice && (
+          <button type="button" onClick={() => setShowPrice(true)} className="text-sm text-zinc-500 underline hover:text-black">
+            Prix différent ?
+          </button>
+        )}
+      </div>
+
+      {showNotes && (
         <Field label="Note (pigment, technique…)" htmlFor="nv-notes">
           <Input id="nv-notes" autoFocus className="h-12 text-base" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
-      ) : (
-        <button type="button" onClick={() => setShowNotes(true)} className="self-start text-sm text-zinc-500 underline hover:text-black">
-          + Ajouter une note
-        </button>
       )}
 
       <div className="pb-safe mt-auto pt-2">
         <Button className="h-14 w-full text-sm" disabled={saving} onClick={save}>
           <Check />
-          Enregistrer · {type === "correction" ? "offerte" : formatEuro(price)}
+          Enregistrer
         </Button>
       </div>
     </div>

@@ -35,8 +35,8 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
 | `lib/data/initial-data.ts` | порожній стартовий стан: каталог, шаблони, налаштування (без клієнток) |
 | `lib/data/seed-prestations.ts` | каталог послуг із сайту (ціни, зони, терміни) |
 | `lib/data/seed-templates.ts` | шаблони листів, налаштування за замовчуванням |
-| `lib/import/planity.ts` | читач CSV + парсер експорту **записів** Planity (рядок = візит) |
-| `lib/import/planity-clients.ts` | парсер **файлу клієнтів** Planity (рядок = клієнтка): розбір імені, дублікати, план імпорту |
+| `lib/import/planity.ts` | читач CSV + парсер експорту **записів** Planity (рядок = візит); в інтерфейсі не використовується, лишається для перенесення даних у Supabase |
+| `lib/import/planity-clients.ts` | парсер **файлу клієнтів** Planity (рядок = клієнтка): розбір імені, дублікати, план імпорту; для скрипта перенесення в Supabase |
 | `lib/import/first-names.ts` | список поширених імен для розбору поля «Nom» (без даних клієнток) |
 | `lib/stats.ts`, `lib/export.ts` | агрегації для статистики; CSV + ZIP експорт |
 | `components/views/*` | сторінки (клієнтські компоненти) |
@@ -45,18 +45,23 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
 ## Дані
 
 - Застосунок стартує **порожнім** (лише каталог послуг, шаблони листів і налаштування). Тестових клієнток немає.
-- Реальні клієнтки завантажуються через **Paramètres → Import**: файл читається в браузері й нікуди не надсилається.
+- **Імпорту в інтерфейсі немає** (рішення 10/12/2026): файл Planity не дає потрібних даних. Наявних клієнток
+  і історію візитів (з фото її блокнота) переносимо **напряму в базу Supabase** на етапі 2. Anastasiia вносить нові
+  візити через «Nouvelle visite».
+- **Тестові дані** (етап 1): «Essayer avec des données de test» на порожній головній або Paramètres → Données de test.
+  30 вигаданих клієнток (`lib/data/demo-data.ts`): e-mail на `example.com`, телефони з діапазону ARCEP для фікції
+  (06 39 98…), id починаються з `demo-`, тож «Retirer les données de test» не чіпає справжніх записів.
+- Іконки (`app/favicon.ico`, `app/icon.png`, `app/apple-icon.png`, `public/icon-192/512.png`, `app/manifest.ts`) —
+  «L» і «LYMAR / DERMO ESTHETIC» шрифтами сайту; на телефоні можна «Додати на головний екран».
 - **Реальні файли (експорт Planity, ZIP-бекапи) не можна класти в репозиторій чи `public/`**: усе, що потрапляє в
   код або `public/`, стає доступним на сайті. Шаблони таких файлів є в `.gitignore`.
 - До етапу 2 дані живуть **в одному браузері** (`localStorage`, ключ `lymar-espace-demo`): на іншому пристрої їх не буде,
   очищення даних браузера їх видалить. Резервна копія — **Paramètres → Exporter (ZIP)**.
-- Очистити все: **Paramètres → Tout effacer**.
 
-### Імпорт файлу клієнтів Planity (`export_fichier_client_planity_…csv`)
+### Правила розбору файлу клієнтів Planity (для перенесення в Supabase)
 
 Формат: `Nom, Téléphone, Email, Commentaires, адреса, Genre, Anniversaire, Année de naissance, Crée le, Supprimé le`.
-Візитів у файлі **немає** → після імпорту нагадувань ще нема; вони з'являються з візитами («+ Visite»)
-або з експортом записів Planity (інший формат, теж підтримується на тій самій сторінці).
+Візитів у файлі **немає**: нагадування з'являються лише з візитами.
 
 - Рядки з `Supprimé le` пропускаються; «Carte cadeau», «consult», надто короткі імена тощо — «Pas une cliente».
 - Ім'я в одному полі в різному порядку: розбір за титулом («Mme X» → лише прізвище), прізвищем КАПСОМ,
@@ -90,11 +95,16 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
   Клієнтки, що відмовились від листів (`no_consent`), у списках не з'являються.
 - **Accueil** — велика «+ Nouvelle visite», «À contacter», рядок «N e-mails partent cette semaine», останні візити.
   Виручка — лише в Statistiques. Бейдж «Rappels» у меню = кількість «À contacter».
-- **Prestations** — компактний список; тап → форма: ціна, retouche (тижні), entretien (місяці), «Proposée».
-- **Clientes** — пошук + кнопка «Filtres» (зона, сортування, галочки). **Fiche** — «Supprimer» унизу, нагадування без кнопок.
+- **Prestations** — компактний список без цін; тап → форма: retouche (тижні), entretien (місяці), «Proposée»;
+  тариф — за посиланням «Modifier le tarif».
+- **Clientes** — картки (ініціали, контакт, зони, остання візита), пошук + кнопка «Filtres».
+  **Fiche** — картка-«посвідчення» (ініціали, контакти, згода, кнопки Visite / Modifier); «Supprimer» унизу.
+  Тап по візиті → «Modifier la visite» (дата, послуга, тип, нотатка, ціна за посиланням) і «Supprimer cette visite»
+  з підтвердженням. Id візиту зберігається, тож статуси нагадувань не губляться.
 - **Nouvelle visite** — покроковий майстер, на кожному екрані одне питання з великими кнопками:
   «Pour qui ?» (Cliente existante / Nouvelle cliente) → пошук або коротка форма → «Quelle zone ?» → «Quelle prestation ?»
-  → «On enregistre ?» (séance / retouche, Aujourd'hui / Hier / Autre date, ціна чіпами) → Enregistrer.
+  → «On enregistre ?» (séance / retouche, Aujourd'hui / Hier / Autre date) → Enregistrer. Ціна береться звичайна;
+  змінити — посилання «Prix différent ?».
   Якщо в клієнтки є незроблена безкоштовна ретуш, вона пропонується першою («Elle vient sûrement pour…»).
 - **Statistiques** — CA по місяцях, топ послуг, неактивні клієнтки (без «Nouvelles vs fidèles» і «Taux de retour»).
 - **Залишаються всі 4 типи**: подяка + відгук, пропущена корекція, оновлення, день народження.
@@ -105,7 +115,9 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
   у кожному листі є «Se désinscrire»). Варто підтвердити з юристом/Anastasiia.
 - **День народження вноситься вручну** (картка клієнтки або форма швидкого створення в «Nouvelle visite»).
 - **Меню з 6 розділів**: Accueil, Clientes, Rappels, Prestations, Statistiques, Paramètres.
-  Шаблони листів, історія відправок та імпорт — вкладки всередині Paramètres.
+  Шаблони листів та історія відправок — вкладки всередині Paramètres (імпорту й «Tout effacer» немає).
+- **Гроші — лише в Statistiques** (10/12/2026): у списках, картках, на головній і в майстрі сум не показуємо
+  (клієнтка часто поруч з екраном). Ціна редагується лише за окремим посиланням.
 - **Терміни корекції/оновлення по кожній процедурі** — Anastasiia надасть пізніше; поки стоять припущення
   з міткою «À confirmer», редагуються на сторінці Prestations.
 - Автовибір корекції: якщо в зоні остання процедура з корекцією і минуло ≤ `correctionDelayDays + 120` днів.
