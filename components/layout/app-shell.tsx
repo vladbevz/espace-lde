@@ -13,6 +13,8 @@ import { NAV_ITEMS, isActive } from "@/components/layout/nav-items";
 import { useRepoQuery, useToday } from "@/hooks/use-repository";
 import { reminderGroup } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
+import { supabaseBrowser } from "@/lib/supabase/browser";
+import { supabaseConfigured } from "@/lib/supabase/env";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -42,10 +44,12 @@ function WithPathname({ render }: { render: (pathname: string) => React.ReactNod
 function useLogout() {
   const router = useRouter();
   return () => {
-    void fetch("/api/logout", { method: "POST" }).finally(() => {
+    const done = () => {
       router.replace("/login");
       router.refresh();
-    });
+    };
+    if (supabaseConfigured) void supabaseBrowser().auth.signOut().finally(done);
+    else done();
   };
 }
 

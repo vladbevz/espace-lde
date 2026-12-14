@@ -8,10 +8,17 @@ Saint-Georges-de-Didonne). Deployed at `espace.lymardermoesthetic.fr`; the publi
 straight into the database in stage 2) and let the app compute
 who needs a reminder (missed correction, renewal, thank-you + review, birthday), later sending e-mails.
 
-**Current stage: 1 — UI, data in the browser (localStorage).** No database, API, real e-mails, SMS, cron or real auth.
-The app starts empty. There is **no import and no "erase everything" in the UI** (her decision): existing data goes
-directly into Supabase.
-Stage 2 = Supabase + Resend (see README "Етап 2").
+**Current stage: 2 — Supabase (data + auth) and Resend (e-mails), daily Vercel cron.** See README "Етап 2" for env vars.
+`lib/data/index.ts` uses `supabaseRepository` when the Supabase env is set, else the localStorage `mockRepository`
+(local dev only). Login = Supabase Auth e-mail + password; access only for users listed in `app_users` (RLS via
+`public.is_staff()`). No SMS. There is **no import and no "erase everything" in the UI** (her decision): existing
+data goes directly into the database by script.
+- Schema changes: a new file in `supabase/migrations/` (applied to project `lymar-espace`); keep `supabase-mapping.ts`
+  and its test in step. Destructive SQL needs the user's explicit OK.
+- `SUPABASE_SECRET_KEY` / `lib/supabase/admin.ts` only in server code (cron, unsubscribe), never in a client component.
+- **E-mail safety**: `EMAIL_MODE` off | test | live. In `test` only `demo-` clients are considered and every mail goes
+  to `EMAIL_TEST_TO`. Never switch to `live` or send to a real client address without the user asking.
+  Every mail keeps the unsubscribe link + `List-Unsubscribe` header; never change `UNSUBSCRIBE_SECRET`.
 
 ## Commands
 
@@ -40,13 +47,13 @@ Stage 2 = Supabase + Resend (see README "Етап 2").
   **Money only in Statistiques**: no prices or totals in lists, client cards, dashboard or the visit wizard (the client
   is often next to the screen); price inputs stay behind a "Prix différent ? / Modifier le prix" link.
   Visits are fixed from the client card: tap → `EditVisitDialog` (`repository.updateVisit` keeps the id).
-- **Real client data lives in the user's browser.** Never bump `version` in `lib/data/demo-store.ts` (it wipes it):
-  write a `migrate` that transforms the stored data instead. Reminder rule changes need no migration (computed).
+- Never bump `version` in `lib/data/demo-store.ts` (it wipes local dev data). Reminder rule changes need no
+  migration (computed, in the browser and in the cron alike).
 - **Never commit or bundle real client data** (Planity exports, backups, real names in tests or fixtures): anything in
   the code or `public/` is publicly downloadable. Tests use fictional names only. See `.gitignore`.
 - Planity parsing (`lib/import/`, tested) is kept for the stage-2 migration script only; it is not wired to the UI.
 - Test data: `lib/data/demo-data.ts` (fictional names, `example.com`, ARCEP fiction phones 06 39 98, ids `demo-`);
-  add/remove from Paramètres. Removal must only touch `demo-` records. Drop it with stage 2.
+  add/remove from Paramètres. Removal must only touch `demo-` records. Kept in stage 2 for the e-mail test mode.
 
 ## Language
 

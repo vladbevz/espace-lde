@@ -1,15 +1,17 @@
-# Lymar Espace — особистий кабінет (етап 1)
+# Lymar Espace — особистий кабінет (етап 2)
 
 Закритий кабінет (міні-CRM) для Anastasiia Lymar — Lymar Dermo Esthetic.
 Розгортання: `espace.lymardermoesthetic.fr`. Публічний сайт — окремий репо `vladbevz/lymar`.
 
-**Етап 1 — інтерфейс без сервера.** Без бази, без API, без реальних листів. Дані — у браузері (localStorage).
+**Етап 2 — база Supabase + листи через Resend.** Дані в Supabase (проєкт `lymar-espace`, Париж), вхід — Supabase Auth
+(e-mail + пароль, доступ лише акаунтам із таблиці `app_users`), нагадування надсилає щоденний cron Vercel.
 
 ## Запуск
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000 → /login, локально: test@local / test
+npm run dev        # без .env.local — локальний режим у браузері (localStorage), вхід будь-який
+                   # з .env.local (NEXT_PUBLIC_SUPABASE_URL/…_PUBLISHABLE_KEY) — справжня база
 npm test           # vitest: логіка нагадувань, імпорт Planity, експорт, статистика
 npm run lint
 npm run build
@@ -30,8 +32,14 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
 | `lib/reminders.ts` | **чисті** функції нагадувань: `computeReminders`, `suggestVisit`, бакети |
 | `lib/reminders.test.ts` | тести на кожне правило, перерахунок і межі дат |
 | `lib/data/repository.ts` | інтерфейс `Repository` — єдиний контракт для UI |
-| `lib/data/mock-repository.ts` | реалізація поверх zustand + localStorage |
-| `lib/data/index.ts` | **точка заміни**: `export const repository = mockRepository` |
+| `lib/data/supabase-repository.ts` | реалізація для продакшну: Supabase, стан у пам'яті, запис одразу в базу |
+| `lib/data/supabase-mapping.ts` | рядки таблиць ↔ доменні типи (snake_case ↔ camelCase) |
+| `lib/data/mock-repository.ts` | локальна розробка без бази: zustand + localStorage |
+| `lib/data/index.ts` | вибір: Supabase, якщо задано env, інакше mock |
+| `lib/supabase/*` | клієнти Supabase: браузер, сервер (cookies, `currentStaff`), admin (секретний ключ, лише сервер) |
+| `lib/email/*` | план розсилки (`planDispatch`), HTML листа, відписка (HMAC), відправка через Resend |
+| `app/api/*` | cron розсилки, ручна відправка, тестовий лист, відписка в один клік |
+| `supabase/migrations/*` | схема, RLS і початкові дані (каталог, шаблони); seed генерує `scripts/seed-sql.ts` |
 | `lib/data/initial-data.ts` | порожній стартовий стан: каталог, шаблони, налаштування (без клієнток) |
 | `lib/data/seed-prestations.ts` | каталог послуг із сайту (ціни, зони, терміни) |
 | `lib/data/seed-templates.ts` | шаблони листів, налаштування за замовчуванням |
@@ -40,7 +48,7 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
 | `lib/import/first-names.ts` | список поширених імен для розбору поля «Nom» (без даних клієнток) |
 | `lib/stats.ts`, `lib/export.ts` | агрегації для статистики; CSV + ZIP експорт |
 | `components/views/*` | сторінки (клієнтські компоненти) |
-| `app/(app)/*` | маршрути за `proxy.ts` (вхід: один акаунт з env `AUTH_EMAIL`/`AUTH_PASSWORD`/`AUTH_SECRET`, підписаний httpOnly cookie `lymar_session`, див. `lib/auth.ts`) |
+| `app/(app)/*` | маршрути за `proxy.ts` (сесія Supabase; без неї — `/login`, API — 401). Публічні: `/login`, `/desinscription`, `/api/unsubscribe`, `/api/cron/*` (свій Bearer) |
 
 ## Дані
 
@@ -48,15 +56,15 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
 - **Імпорту в інтерфейсі немає** (рішення 10/12/2026): файл Planity не дає потрібних даних. Наявних клієнток
   і історію візитів (з фото її блокнота) переносимо **напряму в базу Supabase** на етапі 2. Anastasiia вносить нові
   візити через «Nouvelle visite».
-- **Тестові дані** (етап 1): «Essayer avec des données de test» на порожній головній або Paramètres → Données de test.
+- **Тестові дані**: «Essayer avec des données de test» на порожній головній або Paramètres → Données de test.
   30 вигаданих клієнток (`lib/data/demo-data.ts`): e-mail на `example.com`, телефони з діапазону ARCEP для фікції
   (06 39 98…), id починаються з `demo-`, тож «Retirer les données de test» не чіпає справжніх записів.
 - Іконки (`app/favicon.ico`, `app/icon.png`, `app/apple-icon.png`, `public/icon-192/512.png`, `app/manifest.ts`) —
   «L» і «LYMAR / DERMO ESTHETIC» шрифтами сайту; на телефоні можна «Додати на головний екран».
 - **Реальні файли (експорт Planity, ZIP-бекапи) не можна класти в репозиторій чи `public/`**: усе, що потрапляє в
   код або `public/`, стає доступним на сайті. Шаблони таких файлів є в `.gitignore`.
-- До етапу 2 дані живуть **в одному браузері** (`localStorage`, ключ `lymar-espace-demo`): на іншому пристрої їх не буде,
-  очищення даних браузера їх видалить. Резервна копія — **Paramètres → Exporter (ZIP)**.
+- Дані — у Supabase, доступні з будь-якого пристрою після входу. Резервна копія — **Paramètres → Exporter (ZIP)**
+  (і щоденні бекапи Supabase на платному плані).
 
 ### Правила розбору файлу клієнтів Planity (для перенесення в Supabase)
 
@@ -122,19 +130,39 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
   з міткою «À confirmer», редагуються на сторінці Prestations.
 - Автовибір корекції: якщо в зоні остання процедура з корекцією і минуло ≤ `correctionDelayDays + 120` днів.
 
-## Етап 2: заміна на Supabase
+## Етап 2: Supabase + Resend
 
-UI працює **тільки** через `Repository` (`lib/data`), тому заміна така:
+### Змінні середовища (Vercel, production)
 
-1. Таблиці за типами з `lib/types.ts`: `clients`, `prestations`, `visits`, `email_templates`, `email_logs`,
-   `settings`, а також `reminder_statuses (reminder_id text pk, status, updated_at)` для правила 7.
-   Нагадування **не зберігаються**: їх рахує `computeReminders` (у браузері або в cron/Edge Function).
-2. Написати `lib/data/supabase-repository.ts`, що реалізує `Repository`:
-   `init()` — перевірка сесії, `isReady()`, `subscribe()`/`version()` — збільшувати лічильник після мутацій
-   (або на Supabase Realtime).
-3. У `lib/data/index.ts` замінити `mockRepository` на `supabaseRepository`. Компоненти не змінюються.
-4. `proxy.ts`, `lib/auth.ts`, `app/api/login` і `app/login/login-form.tsx`: cookie `lymar_session` → Supabase Auth (`@supabase/ssr`).
-5. Листи: `sendReminders`/`sendTestEmail` → Resend; HTML-версію зробити з `components/emails/email-frame.tsx`.
-   Автовідправка — щоденний cron, що викликає `computeReminders` і надсилає `prevu` з `autoSend: true`.
-6. Дані: перенести з `localStorage` (експорт ZIP → одноразовий скрипт) або повторно імпортувати файл Planity
-   (імпорт ідемпотентний). Для експорту записів — додати псевдоніми колонок у `HEADER_ALIASES`, коли буде реальний файл.
+| Змінна | Що це |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | публічні, для браузера |
+| `SUPABASE_SECRET_KEY` | лише сервер (cron, відписка) — обходить RLS |
+| `RESEND_API_KEY` | відправка листів |
+| `EMAIL_MODE` | `off` (нічого не шле) · `test` · `live` |
+| `EMAIL_TEST_TO` | у режимі `test` **усі** листи йдуть сюди |
+| `CRON_SECRET` | Vercel Cron надсилає його як Bearer на `/api/cron/reminders` |
+| `UNSUBSCRIBE_SECRET` | ключ посилань відписки; **не змінювати** — старі посилання перестануть працювати |
+| `APP_URL` | необов'язково, за замовчуванням `https://espace.lymardermoesthetic.fr` |
+
+### Розсилка
+
+- Cron `vercel.json`: щодня о 08:00 UTC → `/api/cron/reminders`. «Сьогодні» рахується за часом Парижа.
+- Надсилаються нагадування зі статусом «prévu», термін яких настав, шаблон активний і `autoSend`; клієнтка має
+  e-mail і згоду. Не більше 80 листів на день (решта — наступного дня), пауза 600 мс між листами.
+- Повторна відправка неможлива: `email_logs` має унікальний індекс на успішний лист для `reminder_id`,
+  а Resend отримує `idempotencyKey`.
+- Відправник `Lymar Dermo Esthetic <rappels@lymardermoesthetic.fr>`, відповіді — на Gmail Anastasiia.
+  Кожен лист має посилання «Se désinscrire» і заголовок `List-Unsubscribe` (один клік).
+- **Режим `test`**: розглядаються лише тестові клієнтки (`demo-`), кожен лист іде на `EMAIL_TEST_TO` з темою
+  «[TEST → справжня адреса]». Переводити в `live` — лише після перенесення справжніх даних і перевірки.
+
+### Доступ
+
+- Реєстрацію в Supabase Auth вимкнено; акаунти створюються вручну, а їхній `id` додається в `app_users`.
+  RLS на всіх таблицях: `public.is_staff()` (є в `app_users`).
+
+### Ще не зроблено
+
+- Перенесення ~700 клієнток і паперової історії візитів у базу (скрипт на основі `lib/import/`).
+- Передати організацію Supabase на акаунт Anastasiia.

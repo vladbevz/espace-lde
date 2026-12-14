@@ -6,6 +6,8 @@ import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/common";
+import { supabaseBrowser } from "@/lib/supabase/browser";
+import { supabaseConfigured } from "@/lib/supabase/env";
 
 export function LoginForm() {
   const router = useRouter();
@@ -19,14 +21,21 @@ export function LoginForm() {
     setPending(true);
     setError("");
     try {
-      const res = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      if (!res.ok) {
-        setError("E-mail ou mot de passe incorrect.");
-        return;
+      // Local checkout without Supabase settings: the in-browser mock needs no account
+      if (supabaseConfigured) {
+        const supabase = supabaseBrowser();
+        const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (authError || !data.user) {
+          setError(authError?.message.includes("Email not confirmed") ? "Adresse e-mail non confirmée." : "E-mail ou mot de passe incorrect.");
+          return;
+        }
+        // A valid account that is not in app_users would only see empty screens (RLS): say so instead.
+        const { data: staff } = await supabase.from("app_users").select("user_id").eq("user_id", data.user.id).maybeSingle();
+        if (!staff) {
+          await supabase.auth.signOut();
+          setError("Ce compte n'a pas accès à l'espace pro.");
+          return;
+        }
       }
       router.replace("/");
       router.refresh();
@@ -67,9 +76,6 @@ export function LoginForm() {
           </Button>
         </form>
       </div>
-      <p className="mt-6 max-w-sm text-center text-xs text-zinc-400">
-        Les données restent dans ce navigateur.
-      </p>
     </main>
   );
 }
