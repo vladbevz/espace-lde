@@ -31,7 +31,7 @@ export function PageHeader({
 export function SectionTitle({ children, action, className }: { children: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("mb-3 flex items-end justify-between gap-3", className)}>
-      <h2 className="font-heading text-xl text-black md:text-2xl">{children}</h2>
+      <h2 className="text-xl font-semibold text-black">{children}</h2>
       {action}
     </div>
   );
@@ -56,7 +56,7 @@ export function Tag({ tone = "grey", className, ...props }: React.ComponentProps
   return (
     <span
       className={cn(
-        "inline-flex h-5 shrink-0 items-center gap-1 border px-1.5 text-[10px] font-medium uppercase tracking-wider whitespace-nowrap",
+        "inline-flex h-5 shrink-0 items-center gap-1 border px-1.5 text-xs font-medium uppercase tracking-wider whitespace-nowrap",
         TONES[tone],
         className,
       )}
@@ -91,7 +91,7 @@ export function ReminderStatusBadge({ reminder, today }: { reminder: Pick<Remind
 export function EmptyState({ title, children, className }: { title: string; children?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col items-center justify-center border border-dashed border-zinc-200 px-6 py-10 text-center", className)}>
-      <p className="font-heading text-lg text-black">{title}</p>
+      <p className="text-lg font-semibold text-black">{title}</p>
       {children && <div className="mt-2 max-w-sm text-sm text-zinc-500">{children}</div>}
     </div>
   );

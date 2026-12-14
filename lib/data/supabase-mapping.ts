@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
+  Campaign,
+  CampaignAudience,
   Client,
   EmailLog,
   EmailTemplate,
@@ -234,9 +236,46 @@ async function selectAll<T>(supabase: SupabaseClient, table: string, order: stri
   }
 }
 
+export interface CampaignRow {
+  id: string;
+  subject: string;
+  body: string;
+  audience: Partial<CampaignAudience> | null;
+  status: Campaign["status"];
+  created_at: string;
+  launched_at: string | null;
+  finished_at: string | null;
+  total: number;
+  sent: number;
+  failed: number;
+}
+
+export const toCampaign = (r: CampaignRow): Campaign => ({
+  id: r.id,
+  subject: r.subject,
+  body: r.body,
+  audience: { zone: r.audience?.zone ?? null, sinceMonths: r.audience?.sinceMonths ?? null },
+  status: r.status,
+  createdAt: r.created_at,
+  launchedAt: r.launched_at,
+  finishedAt: r.finished_at,
+  total: r.total,
+  sent: r.sent,
+  failed: r.failed,
+});
+
+/** Only the fields she edits on a draft; counters and status are written by the server. */
+export function fromCampaignDraft(c: Partial<Pick<Campaign, "subject" | "body" | "audience">>): Partial<CampaignRow> {
+  const row: Partial<CampaignRow> = {};
+  if (c.subject !== undefined) row.subject = c.subject;
+  if (c.body !== undefined) row.body = c.body;
+  if (c.audience !== undefined) row.audience = c.audience;
+  return row;
+}
+
 /** Everything the app works on, in the same shape as the in-browser store. */
 export async function loadAppData(supabase: SupabaseClient): Promise<AppData> {
-  const [clients, visits, prestations, templates, settings, statuses, logs] = await Promise.all([
+  const [clients, visits, prestations, templates, settings, statuses, logs, campaigns] = await Promise.all([
     selectAll<ClientRow>(supabase, "clients", "id"),
     selectAll<VisitRow>(supabase, "visits", "id"),
     selectAll<PrestationRow>(supabase, "prestations", "sort_order"),
@@ -244,6 +283,7 @@ export async function loadAppData(supabase: SupabaseClient): Promise<AppData> {
     selectAll<SettingsRow>(supabase, "settings", "id"),
     selectAll<ReminderStatusRow>(supabase, "reminder_statuses", "reminder_id"),
     selectAll<EmailLogRow>(supabase, "email_logs", "sent_at"),
+    selectAll<CampaignRow>(supabase, "campaigns", "created_at"),
   ]);
   if (!settings[0]) throw new Error("settings: ligne manquante");
   return {
@@ -254,5 +294,6 @@ export async function loadAppData(supabase: SupabaseClient): Promise<AppData> {
     settings: toSettings(settings[0]),
     reminderStatuses: toReminderStatuses(statuses),
     emailLogs: logs.map(toEmailLog).reverse(), // newest first, like the browser store
+    campaigns: campaigns.map(toCampaign).reverse(), // newest first
   };
 }

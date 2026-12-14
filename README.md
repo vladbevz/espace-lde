@@ -22,7 +22,7 @@ Node ≥ 22.
 ## Стек
 
 Next.js 16 (App Router, Cache Components) · React 19 · TypeScript strict · Tailwind v4 ·
-shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
+shadcn/ui (Base UI) · zustand + persist · date-fns (fr) · vitest.
 
 ## Де що лежить
 
@@ -46,7 +46,8 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
 | `lib/import/planity.ts` | читач CSV + парсер експорту **записів** Planity (рядок = візит); в інтерфейсі не використовується, лишається для перенесення даних у Supabase |
 | `lib/import/planity-clients.ts` | парсер **файлу клієнтів** Planity (рядок = клієнтка): розбір імені, дублікати, план імпорту; для скрипта перенесення в Supabase |
 | `lib/import/first-names.ts` | список поширених імен для розбору поля «Nom» (без даних клієнток) |
-| `lib/stats.ts`, `lib/export.ts` | агрегації для статистики; CSV + ZIP експорт |
+| `lib/campaigns.ts` | розсилки: кому піде лист (`campaignAudience`), підстановка `{prenom}` і посилань |
+| `lib/export.ts` | CSV + ZIP експорт |
 | `components/views/*` | сторінки (клієнтські компоненти) |
 | `app/(app)/*` | маршрути за `proxy.ts` (сесія Supabase; без неї — `/login`, API — 401). Публічні: `/login`, `/desinscription`, `/api/unsubscribe`, `/api/cron/*` (свій Bearer) |
 
@@ -102,19 +103,21 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
   «Déjà envoyés». Без ручного «Envoyer», чекбоксів, масових дій і фільтрів. Тап по рядку → перегляд листа.
   Клієнтки, що відмовились від листів (`no_consent`), у списках не з'являються.
 - **Accueil** — велика «+ Nouvelle visite», «À contacter», рядок «N e-mails partent cette semaine», останні візити.
-  Виручка — лише в Statistiques. Бейдж «Rappels» у меню = кількість «À contacter».
+  Бейдж «Rappels» у меню = кількість «À contacter».
 - **Prestations** — компактний список без цін; тап → форма: retouche (тижні), entretien (місяці), «Proposée»;
-  тариф — за посиланням «Modifier le tarif».
 - **Clientes** — картки (ініціали, контакт, зони, остання візита), пошук + кнопка «Filtres».
   **Fiche** — картка-«посвідчення» (ініціали, контакти, згода, кнопки Visite / Modifier); «Supprimer» унизу.
-  Тап по візиті → «Modifier la visite» (дата, послуга, тип, нотатка, ціна за посиланням) і «Supprimer cette visite»
+  Тап по візиті → «Modifier la visite» (дата, послуга, тип, нотатка) і «Supprimer cette visite»
   з підтвердженням. Id візиту зберігається, тож статуси нагадувань не губляться.
 - **Nouvelle visite** — покроковий майстер, на кожному екрані одне питання з великими кнопками:
   «Pour qui ?» (Cliente existante / Nouvelle cliente) → пошук або коротка форма → «Quelle zone ?» → «Quelle prestation ?»
-  → «On enregistre ?» (séance / retouche, Aujourd'hui / Hier / Autre date) → Enregistrer. Ціна береться звичайна;
-  змінити — посилання «Prix différent ?».
+  → «On enregistre ?» (séance / retouche, Aujourd'hui / Hier / Autre date) → Enregistrer.
   Якщо в клієнтки є незроблена безкоштовна ретуш, вона пропонується першою («Elle vient sûrement pour…»).
-- **Statistiques** — CA по місяцях, топ послуг, неактивні клієнтки (без «Nouvelles vs fidèles» і «Taux de retour»).
+- **Campagnes** (14/12/2026) — власна розсилка (Black Friday, відпустка…). Редактор на весь екран, по кроку:
+  «Votre message» (об'єкт, текст, кнопки «+ Prénom / Lien réservation / Lien avis Google») → «Pour qui ?» (послуга:
+  усі або зона; остання візита: усі / 6 міс / 1 рік / 2 роки; лічильник клієнток) → «On envoie ?» (перегляд,
+  «M'envoyer un test d'abord», підтвердження). Закрити хрестиком = зберегти чернетку. Відправлена кампанія —
+  лише перегляд (клієнток / надіслано / в очікуванні). Лише клієнтки з e-mail і згодою; у кожному листі відписка.
 - **Залишаються всі 4 типи**: подяка + відгук, пропущена корекція, оновлення, день народження.
 - **Давно прострочене оновлення надсилається один раз** (не приховується). Id нагадування прив'язаний
   до останнього візиту, тож повторно лист не піде, доки клієнтка не прийде знову.
@@ -122,10 +125,12 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
 - **Клієнтки з імпорту Planity отримують згоду за замовчуванням** (soft opt-in CNIL для існуючих клієнтів;
   у кожному листі є «Se désinscrire»). Варто підтвердити з юристом/Anastasiia.
 - **День народження вноситься вручну** (картка клієнтки або форма швидкого створення в «Nouvelle visite»).
-- **Меню з 6 розділів**: Accueil, Clientes, Rappels, Prestations, Statistiques, Paramètres.
+- **Меню з 6 розділів**: Accueil, Clientes, Rappels, Campagnes, Prestations, Paramètres.
   Шаблони листів та історія відправок — вкладки всередині Paramètres (імпорту й «Tout effacer» немає).
-- **Гроші — лише в Statistiques** (10/12/2026): у списках, картках, на головній і в майстрі сум не показуємо
-  (клієнтка часто поруч з екраном). Ціна редагується лише за окремим посиланням.
+- **Грошей у додатку немає** (14/12/2026): сторінку Statistiques прибрано, цін і сум ніде не показуємо й не редагуємо.
+  Ціна візиту (звичайна за прейскурантом, ретуш = 0) лишається в базі.
+- **Читабельний шрифт** (14/12/2026): Inter для всього робочого тексту, дрібний текст ≥ 13 px; Bodoni — лише логотип
+  і великі заголовки.
 - **Терміни корекції/оновлення по кожній процедурі** — Anastasiia надасть пізніше; поки стоять припущення
   з міткою «À confirmer», редагуються на сторінці Prestations.
 - Автовибір корекції: якщо в зоні остання процедура з корекцією і минуло ≤ `correctionDelayDays + 120` днів.
@@ -141,6 +146,7 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
 | `RESEND_API_KEY` | відправка листів |
 | `EMAIL_MODE` | `off` (нічого не шле) · `test` · `live` |
 | `EMAIL_TEST_TO` | у режимі `test` **усі** листи йдуть сюди |
+| `EMAIL_DAILY_LIMIT` | необов'язково: денний ліміт листів (нагадування + кампанії), за замовчуванням 100 = безкоштовний Resend |
 | `CRON_SECRET` | Vercel Cron надсилає його як Bearer на `/api/cron/reminders` |
 | `UNSUBSCRIBE_SECRET` | ключ посилань відписки; **не змінювати** — старі посилання перестануть працювати |
 | `APP_URL` | необов'язково, за замовчуванням `https://espace.lymardermoesthetic.fr` |
@@ -149,7 +155,11 @@ shadcn/ui (Base UI) · recharts · zustand + persist · date-fns (fr) · vitest.
 
 - Cron `vercel.json`: щодня о 08:00 UTC → `/api/cron/reminders`. «Сьогодні» рахується за часом Парижа.
 - Надсилаються нагадування зі статусом «prévu», термін яких настав, шаблон активний і `autoSend`; клієнтка має
-  e-mail і згоду. Не більше 80 листів на день (решта — наступного дня), пауза 600 мс між листами.
+  e-mail і згоду. Не більше 80 нагадувань на день (решта — наступного дня), пауза 600 мс між листами.
+- Один денний ліміт на все (`EMAIL_DAILY_LIMIT`): спершу нагадування, решту квоти беруть кампанії. Кампанія фіксує
+  список отримувачок при запуску (`campaign_recipients`), шле пакетами Resend по 100, а що не влізло — щоранку з cron.
+  Хто відписався між запуском і відправкою — пропускається. У режимі `test` кампанія бере лише тестових клієнток і
+  надсилає не більше 3 листів на `EMAIL_TEST_TO` (решта позначається «ignore»).
 - Повторна відправка неможлива: `email_logs` має унікальний індекс на успішний лист для `reminder_id`,
   а Resend отримує `idempotencyKey`.
 - Відправник `Lymar Dermo Esthetic <rappels@lymardermoesthetic.fr>`, відповіді — на Gmail Anastasiia.

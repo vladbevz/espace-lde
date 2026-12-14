@@ -39,13 +39,18 @@ data goes directly into the database by script.
   layouts must always render `{children}`. Middleware is `proxy.ts`.
 - Pages: `app/(app)/<route>/page.tsx` is a thin server file (metadata) rendering a client view from `components/views/`.
 - Product decisions agreed with the client are listed in README ("Узгоджені рішення"): all e-mails automatic,
-  4 reminder types, renewal sent once even when long overdue, imported clients opted in, 6-item menu.
+  4 reminder types, renewal sent once even when long overdue, imported clients opted in, 6-item menu
+  (Accueil, Clientes, Rappels, Campagnes, Prestations, Paramètres). The app is a mailer + client database.
   Keep the app simple for a non-technical user: prefer fewer screens and sensible defaults over options.
-  E-mails are automatic, so the UI never asks her to send: reminders are grouped by `reminderGroup()` (à contacter /
+  Reminder e-mails are automatic, so the UI never asks her to send them: reminders are grouped by `reminderGroup()` (à contacter /
   prochains / traités) with at most one action per row. Grids that hold long text need `grid-cols-[minmax(0,1fr)]`
   (or `min-w-0`) or they overflow at 375px.
-  **Money only in Statistiques**: no prices or totals in lists, client cards, dashboard or the visit wizard (the client
-  is often next to the screen); price inputs stay behind a "Prix différent ? / Modifier le prix" link.
+  **No money anywhere in the UI** (her decision, 14/12/2026): no statistics page, no prices or totals, no price inputs.
+  `Visit.price` and `Prestation.priceMin/Max` stay in the data only (usual price saved silently; retouche = 0).
+  **Campagnes** (`components/views/campaigns.tsx`, `lib/campaigns.ts`, `lib/email/send-campaigns.ts`): the one place
+  where she sends herself. Full-screen editor, one step per screen: Message → Pour qui ? (zone, last visit) → On envoie ?
+  (preview, "M'envoyer un test", confirm). Recipients are fixed at launch; e-mails leave in Resend batches within the
+  daily quota shared with reminders (`EMAIL_DAILY_LIMIT`, default 100), the rest each morning via the cron.
   Visits are fixed from the client card: tap → `EditVisitDialog` (`repository.updateVisit` keeps the id).
 - Never bump `version` in `lib/data/demo-store.ts` (it wipes local dev data). Reminder rule changes need no
   migration (computed, in the browser and in the cron alike).
@@ -64,13 +69,15 @@ data goes directly into the database by script.
 ## Style (same brand as lymardermoesthetic.fr — B&W, editorial, minimal luxury)
 
 - Tokens in `app/globals.css` (copied from the site). `--radius: 0` — square corners everywhere. Light theme only.
-- Fonts: BauerBodoni (`font-heading` / `font-logo`) for logo, h1, h2; Montserrat (`--font-inter`, default sans) for
-  all working text; Glacial Indifference (`font-glacial`) for tiny captions under the logo.
-- Labels, nav, column headers: `label-caps` utility (= `text-xs uppercase tracking-widest text-zinc-500`).
+- **Readability first** (she found the old text hard to read): Inter (`--font-inter`, default sans) for all working
+  text; `--text-xs` = 13px and `--text-sm` = 15px in the theme. Never smaller than `text-xs` (no `text-[10px]`), and
+  no `text-zinc-400` for text. BauerBodoni (`font-heading` / `font-logo`) only for the logo, the monogram and large
+  titles (`text-2xl`+, put the class explicitly); smaller headings are Inter `font-semibold`. Glacial Indifference
+  (`font-glacial`) for tiny captions under the logo.
+- Labels, nav, column headers: `label-caps` utility (= `text-xs font-medium uppercase tracking-wider text-zinc-600`).
 - Thin borders `border-zinc-100/200`, at most `shadow-sm`. Accent blocks (KPIs, highlights): `bg-warm` (#F0E8D4).
 - Buttons: `<Button>` default = black uppercase; `variant="outline"` = white with black border; `secondary` for
   quiet actions. Status badges: `<Tag tone=…>` — red overdue, amber this week, grey planned, green sent.
-- Charts: black/grey with the beige accent; legend + table view for multi-series.
 - Mobile first: she uses it on her phone between clients. Bottom nav with central "+ Visite". Adding a visit is a
   step-by-step wizard (`components/visits/new-visit-dialog.tsx`): one question per screen with big buttons —
   Pour qui ? (existante / nouvelle) → cliente → zone → prestation → vérifier (type, date as chips) → Enregistrer.

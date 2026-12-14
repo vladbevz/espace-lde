@@ -12,7 +12,7 @@ export function Logo({ className, pro = true, size = "md" }: { className?: strin
       >
         Lymar
       </span>
-      <span className={cn("font-glacial uppercase tracking-[0.3em] text-zinc-500", size === "lg" ? "text-[11px]" : "text-[9px]")}>
+      <span className={cn("font-glacial uppercase tracking-[0.3em] text-zinc-500", size === "lg" ? "text-xs" : "text-[9px]")}>
         Dermo Esthetic
       </span>
       {pro && (

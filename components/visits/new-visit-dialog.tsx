@@ -14,7 +14,7 @@ import { suggestVisit } from "@/lib/reminders";
 import { clientMatches } from "@/lib/search";
 import { CATEGORY_LABELS, CATEGORY_ORDER } from "@/lib/data/seed-prestations";
 import { REMINDER_TYPE_LABELS } from "@/lib/data/seed-templates";
-import { formatDate, formatEuro, fullName } from "@/lib/format";
+import { formatDate, fullName } from "@/lib/format";
 import type { Client, Prestation, PrestationCategory, Visit, VisitType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -237,7 +237,7 @@ function ChoiceRow({ title, sub, right, onClick, className }: { title: string; s
         {sub && <span className="mt-0.5 block truncate text-xs text-zinc-500">{sub}</span>}
       </span>
       {right && <span className="shrink-0 text-sm text-zinc-500 tabular-nums">{right}</span>}
-      <ChevronRight className="size-4 shrink-0 text-zinc-400" />
+      <ChevronRight className="size-4 shrink-0 text-zinc-500" />
     </button>
   );
 }
@@ -304,10 +304,10 @@ function ClientSearch({
   return (
     <div className="flex flex-col gap-3">
       <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-zinc-400" />
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-zinc-500" />
         <Input autoFocus placeholder="Tapez son nom ou son téléphone" className="h-14 pl-11 text-base" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
-      {!query.trim() && results.length > 0 && <p className="label-caps text-[10px]">Vues récemment</p>}
+      {!query.trim() && results.length > 0 && <p className="label-caps">Vues récemment</p>}
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
         {results.map((c) => (
           <li key={c.id}>
@@ -418,7 +418,7 @@ function ZoneStep({
     <div className="flex flex-col gap-4">
       {pending.length > 0 && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-          <p className="label-caps text-[10px]">Elle vient sûrement pour</p>
+          <p className="label-caps">Elle vient sûrement pour</p>
           {pending.map(({ prestation, date }) => (
             <button
               key={prestation.id}
@@ -434,7 +434,7 @@ function ZoneStep({
               <ChevronRight className="size-4 shrink-0 text-zinc-500" />
             </button>
           ))}
-          <p className="label-caps mt-2 text-[10px]">Ou autre chose</p>
+          <p className="label-caps mt-2 text-xs">Ou autre chose</p>
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">
@@ -451,16 +451,6 @@ function ZoneStep({
       </div>
     </div>
   );
-}
-
-export function priceOptions(p: Prestation): number[] {
-  if (!p.priceMax || p.priceMax <= p.priceMin) return [p.priceMin];
-  const span = p.priceMax - p.priceMin;
-  const step = span / 10 <= 4 ? 10 : Math.ceil(span / 4 / 10) * 10;
-  const out: number[] = [];
-  for (let v = p.priceMin; v < p.priceMax; v += step) out.push(v);
-  out.push(p.priceMax);
-  return out;
 }
 
 function Summary({
@@ -487,14 +477,9 @@ function Summary({
   const suggestion = React.useMemo(() => suggestVisit(client.id, prestation, date, visits, prestations), [client.id, prestation, date, visits, prestations]);
   const [typeChoice, setTypeChoice] = React.useState<VisitType | null>(null);
   const type = typeChoice ?? suggestion.type;
-  const options = priceOptions(prestation);
-  const [priceChoice, setPriceChoice] = React.useState<number | null>(null);
-  const [customPrice, setCustomPrice] = React.useState(false);
-  // Price stays out of sight (the client is often next to her): the usual price is used unless she opens it.
-  const [showPrice, setShowPrice] = React.useState(false);
-  // When a retouche was suggested but she picks "la séance", fall back to the normal price
+  // Money is not shown in the app: the visit keeps the usual price silently (kept in the database only).
   const basePrice = suggestion.type === "correction" ? suggestVisit(client.id, prestation, date, [], prestations).price : suggestion.price;
-  const price = type === "correction" ? 0 : (priceChoice ?? basePrice);
+  const price = type === "correction" ? 0 : basePrice;
   const [notes, setNotes] = React.useState("");
   const [showNotes, setShowNotes] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -523,7 +508,7 @@ function Summary({
 
       {prestation.includesCorrection && (
         <div className="grid gap-2">
-          <p className="label-caps text-[10px]">C&apos;est</p>
+          <p className="label-caps">C&apos;est</p>
           <Chips
             value={type === "correction" ? "correction" : "procedure"}
             onChange={(v) => setTypeChoice(v)}
@@ -539,7 +524,7 @@ function Summary({
       )}
 
       <div className="grid gap-2">
-        <p className="label-caps text-[10px]">Quand ?</p>
+        <p className="label-caps">Quand ?</p>
         <Chips
           value={otherDate ? "autre" : date === today ? "today" : date === yesterday ? "yesterday" : "autre"}
           onChange={(v) => {
@@ -560,47 +545,11 @@ function Summary({
         {otherDate && <Input type="date" className="h-12 text-base" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} />}
       </div>
 
-      {type !== "correction" && showPrice && (
-        <div className="grid gap-2">
-          <p className="label-caps text-[10px]">Prix</p>
-          <Chips
-            value={customPrice ? -1 : price}
-            onChange={(v) => {
-              if (v === -1) setCustomPrice(true);
-              else {
-                setCustomPrice(false);
-                setPriceChoice(v);
-              }
-            }}
-            options={[...options.map((v) => ({ value: v, label: formatEuro(v) })), { value: -1, label: "Autre" }]}
-          />
-          {customPrice && (
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={5}
-              autoFocus
-              className="h-12 text-base"
-              value={price}
-              onChange={(e) => setPriceChoice(Math.max(0, Number(e.target.value) || 0))}
-            />
-          )}
-        </div>
+      {!showNotes && (
+        <button type="button" onClick={() => setShowNotes(true)} className="self-start text-sm text-zinc-600 underline hover:text-black">
+          + Ajouter une note
+        </button>
       )}
-
-      <div className="flex flex-wrap gap-x-5 gap-y-2">
-        {!showNotes && (
-          <button type="button" onClick={() => setShowNotes(true)} className="text-sm text-zinc-500 underline hover:text-black">
-            + Ajouter une note
-          </button>
-        )}
-        {type !== "correction" && !showPrice && (
-          <button type="button" onClick={() => setShowPrice(true)} className="text-sm text-zinc-500 underline hover:text-black">
-            Prix différent ?
-          </button>
-        )}
-      </div>
 
       {showNotes && (
         <Field label="Note (pigment, technique…)" htmlFor="nv-notes">
@@ -622,7 +571,7 @@ function SummaryRow({ label, value, onChange }: { label: string; value: string; 
   return (
     <button type="button" onClick={onChange} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50">
       <span className="min-w-0 flex-1">
-        <span className="label-caps block text-[10px]">{label}</span>
+        <span className="label-caps block text-xs">{label}</span>
         <span className="mt-0.5 block text-[15px] text-black">{value}</span>
       </span>
       <span className="shrink-0 text-xs text-zinc-500 underline">Changer</span>

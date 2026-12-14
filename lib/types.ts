@@ -107,3 +107,26 @@ export interface StoredReminderStatus {
   status: Extract<ReminderStatus, "envoye" | "deja_reserve" | "contacte" | "ignore">;
   updatedAt: string;
 }
+
+/** Who receives a campaign. Always only clients with an e-mail and marketing consent. */
+export interface CampaignAudience {
+  zone: string | null; // had a visit on this zone (ZONE_LABELS key); null = any
+  sinceMonths: number | null; // last visit within N months; null = any
+}
+
+export type CampaignStatus = "brouillon" | "en_cours" | "envoyee";
+
+/** A one-off e-mail she writes herself (e.g. Black Friday), sent to a filtered list of clients. */
+export interface Campaign {
+  id: string;
+  subject: string;
+  body: string;
+  audience: CampaignAudience;
+  status: CampaignStatus;
+  createdAt: string; // ISO datetime
+  launchedAt: string | null;
+  finishedAt: string | null;
+  total: number; // recipients fixed at launch
+  sent: number;
+  failed: number;
+}

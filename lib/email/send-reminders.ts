@@ -2,7 +2,8 @@ import { Resend } from "resend";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadAppData } from "../data/supabase-mapping";
 import { isDemoId } from "../data/demo-data";
-import { emailMode, planDispatch, toHtml, toText, type EmailMode } from "./dispatch";
+import { DAILY_LIMIT, emailMode, planDispatch, toHtml, toText, type EmailMode } from "./dispatch";
+import { remainingToday } from "./quota";
 import { oneClickUnsubscribeUrl, unsubscribeUrl } from "./unsubscribe";
 
 // Server-only: sends the reminder e-mails that are due and records them (email_logs + status "envoye").
@@ -39,7 +40,9 @@ export async function sendDueReminders(
   // real clients can neither receive a test nor have their reminder marked as sent by one.
   const scoped =
     mode === "test" ? { ...data, clients: data.clients.filter((c) => isDemoId(c.id)) } : data;
-  const plan = planDispatch(scoped, today, { onlyIds: opts.onlyIds });
+  // Reminders go first in the shared daily quota; campaigns use what is left
+  const limit = mode === "off" ? DAILY_LIMIT : Math.min(DAILY_LIMIT, await remainingToday(admin));
+  const plan = planDispatch(scoped, today, { onlyIds: opts.onlyIds, limit });
   const report: SendReport = { mode, planned: plan.send.length, sent: 0, failed: 0, deferred: plan.deferred, errors: [] };
   if (mode === "off" || plan.send.length === 0) return report;
   if (mode === "test" && !testTo) throw new Error("EMAIL_TEST_TO manquant en mode test");

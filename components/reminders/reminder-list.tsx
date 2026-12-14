@@ -146,7 +146,7 @@ function ReminderAction({ reminder: r, client }: { reminder: Reminder; client?: 
       <div className="flex shrink-0 flex-col items-end gap-1">
         <Tag tone={r.status === "envoye" ? "green" : "grey"}>{REMINDER_STATUS_LABELS[r.status]}</Tag>
         {r.status !== "envoye" && (
-          <button type="button" className="text-[11px] text-zinc-500 underline hover:text-black" onClick={() => setStatusWithToast([r.id], "prevu")}>
+          <button type="button" className="text-xs text-zinc-500 underline hover:text-black" onClick={() => setStatusWithToast([r.id], "prevu")}>
             Annuler
           </button>
         )}

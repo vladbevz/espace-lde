@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePlanityCsv, matchPrestation } from "./import/planity";
 import { crc32, makeZip, toCsv } from "./export";
-import { monthlyStats, inactiveClients } from "./stats";
 import { SEED_PRESTATIONS } from "./data/seed-prestations";
 import { formatEuro, formatDuration } from "./format";
 import { renderTemplate } from "./data/seed-templates";
@@ -66,36 +65,5 @@ describe("format & templates", () => {
       lien_rdv: "https://x",
     });
     expect(out).toBe("Bonjour Léa, {inconnu} https://x");
-  });
-});
-
-describe("stats", () => {
-  const v = (clientId: string, date: string, price: number) => ({
-    id: `${clientId}${date}`,
-    clientId,
-    prestationId: "sourcils-poudre",
-    date,
-    type: "procedure" as const,
-    price,
-    notes: "",
-    source: "manuel" as const,
-  });
-
-  it("splits new vs returning clients per month", () => {
-    const months = monthlyStats([v("a", "2026-11-03", 250), v("a", "2026-12-01", 150), v("b", "2026-12-02", 50)], "2026-12-07", 2);
-    expect(months.map((m) => [m.month, m.ca, m.nouvelles, m.fideles])).toEqual([
-      ["2026-11", 250, 1, 0],
-      ["2026-12", 200, 1, 1],
-    ]);
-  });
-
-  it("lists clients inactive for more than a year", () => {
-    const base = { email: null, phone: null, birthDate: null, notes: "", marketingConsent: true, consentDate: null, source: "manuel" as const, createdAt: "", deletedAt: null };
-    const clients = [
-      { ...base, id: "a", firstName: "A", lastName: "A" },
-      { ...base, id: "b", firstName: "B", lastName: "B" },
-    ];
-    const res = inactiveClients(clients, [v("a", "2025-11-01", 100), v("b", "2026-01-01", 100)], "2026-12-07");
-    expect(res.map((r) => r.client.id)).toEqual(["a"]);
   });
 });

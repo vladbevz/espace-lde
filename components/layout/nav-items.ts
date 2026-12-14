@@ -1,9 +1,9 @@
 import {
-  BarChart3,
   Bell,
   History,
   LayoutDashboard,
   Mail,
+  Megaphone,
   Settings,
   Sparkles,
   Users,
@@ -22,8 +22,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Tableau de bord", short: "Accueil", icon: LayoutDashboard },
   { href: "/clients", label: "Clientes", icon: Users },
   { href: "/rappels", label: "Rappels", icon: Bell },
+  { href: "/campagnes", label: "Campagnes", icon: Megaphone },
   { href: "/prestations", label: "Prestations", icon: Sparkles },
-  { href: "/statistiques", label: "Statistiques", icon: BarChart3 },
   { href: "/parametres", label: "Paramètres", icon: Settings },
 ];
 

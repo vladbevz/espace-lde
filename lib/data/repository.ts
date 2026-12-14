@@ -1,4 +1,5 @@
 import type {
+  Campaign,
   Client,
   EmailLog,
   EmailTemplate,
@@ -47,6 +48,17 @@ export interface ExportBundle {
   emailLogs: EmailLog[];
 }
 
+/** What she edits on a campaign before it leaves. */
+export type CampaignDraft = Pick<Campaign, "subject" | "body" | "audience">;
+
+export interface CampaignLaunchResult {
+  total: number; // recipients
+  sent: number; // sent right away
+  pending: number; // leave with the next daily runs (daily e-mail quota)
+  test: boolean; // test mode: only fictional clients, all to the test address
+  warning?: string;
+}
+
 /** Manual status changes allowed from the UI. "prevu" reopens a handled reminder. */
 export type ManualReminderStatus = "deja_reserve" | "contacte" | "ignore" | "prevu";
 
@@ -87,6 +99,16 @@ export interface Repository {
   updateTemplate(type: ReminderType, patch: Partial<Omit<EmailTemplate, "type">>): Promise<EmailTemplate>;
   sendTestEmail(type: ReminderType): Promise<void>;
   listEmailLogs(filter?: { clientId?: string }): Promise<EmailLog[]>;
+
+  // Campaigns (one-off e-mails she writes herself, e.g. Black Friday)
+  listCampaigns(): Promise<Campaign[]>;
+  /** Creates (id = null) or updates a draft. */
+  saveCampaign(id: string | null, draft: CampaignDraft): Promise<Campaign>;
+  /** Drafts only: a campaign that left stays in the list. */
+  deleteCampaign(id: string): Promise<void>;
+  launchCampaign(id: string): Promise<CampaignLaunchResult>;
+  /** Sends the text being written to her own address. */
+  sendCampaignTest(draft: Pick<CampaignDraft, "subject" | "body">): Promise<{ to: string }>;
 
   // Settings
   getSettings(): Promise<Settings>;

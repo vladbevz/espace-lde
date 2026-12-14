@@ -6,8 +6,18 @@ import type { Client, Reminder, Visit } from "../types";
 import { supabaseBrowser } from "../supabase/browser";
 import type { AppData } from "./initial-data";
 import { buildDemoData, DEMO_PREFIX, isDemoId } from "./demo-data";
-import { fromClient, fromPrestation, fromSettings, fromTemplate, fromVisit, loadAppData } from "./supabase-mapping";
-import type { ClientInput, Repository, VisitInput } from "./repository";
+import {
+  fromCampaignDraft,
+  fromClient,
+  fromPrestation,
+  fromSettings,
+  fromTemplate,
+  fromVisit,
+  loadAppData,
+  toCampaign,
+  type CampaignRow,
+} from "./supabase-mapping";
+import type { CampaignLaunchResult, ClientInput, Repository, VisitInput } from "./repository";
 
 // Repository backed by Supabase. The whole workspace (≈700 clients) is loaded once into memory, so
 // screens and reminder computation work exactly as with the in-browser mock; every change is written
@@ -228,6 +238,38 @@ export const supabaseRepository: Repository = {
   async listEmailLogs(filter) {
     const logs = data().emailLogs;
     return filter?.clientId ? logs.filter((l) => l.clientId === filter.clientId) : logs;
+  },
+
+  // ---------------- Campaigns
+  async listCampaigns() {
+    return data().campaigns ?? [];
+  },
+  async saveCampaign(id, draft) {
+    const row = fromCampaignDraft(draft);
+    const res = check(
+      id
+        ? await db().from("campaigns").update(row).eq("id", id).eq("status", "brouillon").select().single()
+        : await db().from("campaigns").insert(row).select().single(),
+      "Enregistrement de la campagne",
+    );
+    const saved = toCampaign(res.data as CampaignRow);
+    mutate((d) => {
+      const list = d.campaigns ?? [];
+      return { ...d, campaigns: id ? list.map((c) => (c.id === id ? saved : c)) : [saved, ...list] };
+    });
+    return saved;
+  },
+  async deleteCampaign(id) {
+    check(await db().from("campaigns").delete().eq("id", id).eq("status", "brouillon"), "Suppression de la campagne");
+    mutate((d) => ({ ...d, campaigns: (d.campaigns ?? []).filter((c) => c.id !== id) }));
+  },
+  async launchCampaign(id) {
+    const report = await postJson<Omit<CampaignLaunchResult, "test"> & { mode: string }>("/api/campaigns/launch", { id });
+    await load();
+    return { total: report.total, sent: report.sent, pending: report.pending, test: report.mode === "test", warning: report.warning };
+  },
+  async sendCampaignTest(draft) {
+    return postJson<{ to: string }>("/api/campaigns/test", draft);
   },
 
   // ---------------- Settings

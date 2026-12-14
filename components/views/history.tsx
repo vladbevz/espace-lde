@@ -46,7 +46,7 @@ export function History() {
       <SettingsTabs current="/historique" />
       <div className="mb-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_200px_160px_160px]">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-500" />
           <Input className="pl-9" placeholder="Cliente" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <NativeSelect value={type} onChange={(e) => setType(e.target.value as ReminderType | "")} aria-label="Type">
@@ -84,11 +84,11 @@ export function History() {
                     {fullName(c)}
                   </Link>
                 ) : (
-                  <span className="text-sm text-zinc-400">Cliente supprimée</span>
+                  <span className="text-sm text-zinc-500">Cliente supprimée</span>
                 )}
                 <div className="min-w-0">
                   <p className="truncate text-sm text-zinc-800">{l.subject}</p>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">{REMINDER_TYPE_LABELS[l.reminderType]}</p>
+                  <p className="text-xs uppercase tracking-wider text-zinc-500">{REMINDER_TYPE_LABELS[l.reminderType]}</p>
                 </div>
                 <div className="md:text-right">
                   <Tag tone={l.status === "envoye" ? "green" : "red"}>{l.status === "envoye" ? "Envoyé" : "Erreur"}</Tag>

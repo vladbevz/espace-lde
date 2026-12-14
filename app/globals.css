@@ -48,7 +48,12 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), "Montserrat", sans-serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
+  /* Slightly larger small text: she reads it on a phone between clients */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
   --font-heading: "BauerBodoni", serif;
   --font-logo: "BauerBodoni", serif;
   --font-glacial: "Glacial Indifference", sans-serif;
@@ -125,10 +130,6 @@
     @apply bg-background text-foreground;
     -webkit-font-smoothing: antialiased;
   }
-  h1,
-  h2 {
-    font-family: "BauerBodoni", serif;
-  }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
@@ -137,7 +138,7 @@
 
 @layer utilities {
   .label-caps {
-    @apply text-xs uppercase tracking-widest text-zinc-500;
+    @apply text-xs font-medium uppercase tracking-wider text-zinc-600;
   }
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);

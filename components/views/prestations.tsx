@@ -64,7 +64,7 @@ export function Prestations() {
           if (!list.length) return null;
           return (
             <section key={cat}>
-              <h2 className="mb-1 font-heading text-xl text-black">{CATEGORY_LABELS[cat]}</h2>
+              <h2 className="mb-1 text-xl font-semibold text-black">{CATEGORY_LABELS[cat]}</h2>
               <ul className="divide-y divide-zinc-100 border-y border-zinc-100">
                 {list.map((p) => (
                   <li key={p.id}>
@@ -79,7 +79,7 @@ export function Prestations() {
                           </div>
                         )}
                       </div>
-                      <ChevronRight className="size-4 shrink-0 text-zinc-400" />
+                      <ChevronRight className="size-4 shrink-0 text-zinc-500" />
                     </button>
                   </li>
                 ))}
@@ -101,19 +101,12 @@ export function Prestations() {
 const num = (s: string) => (s.trim() === "" ? null : Math.max(0, Math.round(Number(s))));
 
 function PrestationForm({ prestation: p, onDone }: { prestation: Prestation; onDone: () => void }) {
-  const [priceMin, setPriceMin] = React.useState(String(p.priceMin));
-  const [priceMax, setPriceMax] = React.useState(p.priceMax != null ? String(p.priceMax) : "");
   const [weeks, setWeeks] = React.useState(String(toWeeks(p.correctionDelayDays) ?? ""));
   const [months, setMonths] = React.useState(String(toMonths(p.renewalDelayDays) ?? ""));
   const [active, setActive] = React.useState(p.active);
-  const [showPrice, setShowPrice] = React.useState(false);
-  const valid = num(priceMin) != null && !Number.isNaN(num(priceMin));
 
   async function save() {
     const patch: Partial<Prestation> = { active, needsConfirmation: false };
-    patch.priceMin = num(priceMin) ?? p.priceMin;
-    const max = num(priceMax);
-    patch.priceMax = max != null && max > patch.priceMin ? max : null;
     // Only convert back the delays she changed, so untouched values keep their exact day count
     if (p.includesCorrection && weeks !== String(toWeeks(p.correctionDelayDays) ?? "")) {
       const w = num(weeks);
@@ -133,7 +126,7 @@ function PrestationForm({ prestation: p, onDone }: { prestation: Prestation; onD
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) void save();
+        void save();
       }}
     >
       <div>
@@ -148,20 +141,6 @@ function PrestationForm({ prestation: p, onDone }: { prestation: Prestation; onD
       <Field label="Rappel d'entretien après (mois)" htmlFor="pf-months" hint="Compté depuis la dernière séance sur la zone. Vide = pas de rappel.">
         <Input id="pf-months" type="number" inputMode="numeric" min={0} value={months} onChange={(e) => setMonths(e.target.value)} />
       </Field>
-      {showPrice ? (
-        <div className="grid grid-cols-2 gap-3 border-t border-zinc-100 pt-4">
-          <Field label="Tarif habituel (€)" htmlFor="pf-min" hint="Pour les statistiques">
-            <Input id="pf-min" type="number" inputMode="numeric" min={0} step={5} value={priceMin} onChange={(e) => setPriceMin(e.target.value)} />
-          </Field>
-          <Field label="Jusqu'à (€)" htmlFor="pf-max" hint="Si le prix varie">
-            <Input id="pf-max" type="number" inputMode="numeric" min={0} step={5} placeholder="—" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} />
-          </Field>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setShowPrice(true)} className="justify-self-start text-sm text-zinc-500 underline hover:text-black">
-          Modifier le tarif
-        </button>
-      )}
       <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-zinc-100 pt-4 text-sm text-black">
         <span>
           Proposée dans « Nouvelle visite »
@@ -173,7 +152,7 @@ function PrestationForm({ prestation: p, onDone }: { prestation: Prestation; onD
         <Button type="button" variant="secondary" onClick={onDone}>
           Annuler
         </Button>
-        <Button type="submit" disabled={!valid}>
+        <Button type="submit">
           Enregistrer
         </Button>
       </div>

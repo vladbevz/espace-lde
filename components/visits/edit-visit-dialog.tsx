@@ -35,10 +35,9 @@ function EditVisitForm({ visit, onClose }: { visit: Visit; onClose: () => void }
   const [date, setDate] = React.useState(visit.date);
   const [prestationId, setPrestationId] = React.useState(visit.prestationId);
   const [type, setType] = React.useState<VisitType>(visit.type);
+  // Money is not shown in the app; the price follows the type silently (offered retouche = 0).
   const [price, setPrice] = React.useState(visit.price);
   const [notes, setNotes] = React.useState(visit.notes);
-  // Price stays hidden unless she asks for it (the client may be looking at the screen).
-  const [showPrice, setShowPrice] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
 
@@ -118,32 +117,13 @@ function EditVisitForm({ visit, onClose }: { visit: Visit; onClose: () => void }
       </Field>
 
       <div className="grid gap-2">
-        <p className="label-caps text-[10px]">Type</p>
+        <p className="label-caps">Type</p>
         <Chips value={type} onChange={changeType} options={TYPES.map((t) => ({ value: t, label: VISIT_TYPE_LABELS[t] }))} />
       </div>
 
       <Field label="Note" htmlFor="ev-notes">
         <Input id="ev-notes" className="h-12 text-base" value={notes} placeholder="Pigment, technique…" onChange={(e) => setNotes(e.target.value)} />
       </Field>
-
-      {showPrice ? (
-        <Field label="Prix (€)" htmlFor="ev-price">
-          <Input
-            id="ev-price"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={5}
-            className="h-12 text-base"
-            value={price}
-            onChange={(e) => setPrice(Math.max(0, Number(e.target.value) || 0))}
-          />
-        </Field>
-      ) : (
-        <button type="button" onClick={() => setShowPrice(true)} className="justify-self-start text-sm text-zinc-500 underline hover:text-black">
-          Modifier le prix
-        </button>
-      )}
 
       <div className="grid gap-3 pt-1">
         <Button className="h-12 w-full" disabled={!dirty || saving} onClick={save}>

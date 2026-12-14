@@ -103,7 +103,7 @@ function Sidebar({ pathname }: { pathname: string }) {
         })}
       </nav>
       <div className="border-t border-zinc-100 px-6 py-4">
-        <p className="font-glacial text-[10px] uppercase tracking-[0.3em] text-zinc-400">Anastasiia Lymar</p>
+        <p className="font-glacial text-xs uppercase tracking-[0.3em] text-zinc-500">Anastasiia Lymar</p>
         <button onClick={logout} className="mt-2 flex items-center gap-2 text-xs uppercase tracking-widest text-zinc-500 hover:text-black">
           <LogOut className="size-3.5" strokeWidth={1.5} />
           Déconnexion
@@ -139,7 +139,7 @@ function BottomNav({ pathname }: { pathname: string }) {
         href={href}
         className={cn(
           "relative flex flex-1 flex-col items-center justify-center gap-1 text-[9px] uppercase tracking-widest",
-          active ? "text-black" : "text-zinc-400",
+          active ? "text-black" : "text-zinc-500",
         )}
       >
         <Icon className="size-5" strokeWidth={active ? 2 : 1.5} />
@@ -170,7 +170,7 @@ function BottomNav({ pathname }: { pathname: string }) {
             onClick={() => setMoreOpen(true)}
             className={cn(
               "flex flex-1 flex-col items-center justify-center gap-1 text-[9px] uppercase tracking-widest",
-              moreActive ? "text-black" : "text-zinc-400",
+              moreActive ? "text-black" : "text-zinc-500",
             )}
           >
             <Menu className="size-5" strokeWidth={1.5} />

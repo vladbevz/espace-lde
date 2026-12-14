@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 export function Kpi({ label, value, hint, href, alert }: { label: string; value: string | number; hint?: string; href?: string; alert?: boolean }) {
   const body = (
     <div className={cn("flex h-full flex-col justify-between gap-3 bg-warm p-4 md:p-5", href && "transition-colors hover:bg-[#ebe0c6]")}>
-      <p className="label-caps text-[10px] text-zinc-600">{label}</p>
+      <p className="label-caps text-zinc-600">{label}</p>
       <div>
         <p className={cn("font-heading text-3xl leading-none md:text-4xl", alert ? "text-red-700" : "text-black")}>{value}</p>
         {hint && <p className="mt-1.5 text-xs text-zinc-600">{hint}</p>}
@@ -105,7 +105,7 @@ export function Dashboard() {
                           {fullName(c)}
                         </Link>
                       ) : (
-                        <span className="text-sm text-zinc-400">Cliente supprimée</span>
+                        <span className="text-sm text-zinc-500">Cliente supprimée</span>
                       )}
                       <span className="shrink-0 text-xs text-zinc-500 tabular-nums">{formatDate(v.date)}</span>
                     </div>

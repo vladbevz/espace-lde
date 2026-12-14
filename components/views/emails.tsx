@@ -107,9 +107,14 @@ function TemplateEditor({ template, settings }: { template: EmailTemplate; setti
             disabled={sending}
             onClick={async () => {
               setSending(true);
-              await repository.sendTestEmail(template.type);
-              setSending(false);
-              toast.success("E-mail de test envoyé (démo)", { description: "Aucun e-mail réel n'est envoyé à cette étape." });
+              try {
+                await repository.sendTestEmail(template.type);
+                toast.success("E-mail de test envoyé", { description: "À votre propre adresse, avec des exemples à la place des vraies données." });
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : "Envoi impossible");
+              } finally {
+                setSending(false);
+              }
             }}
           >
             <Send />

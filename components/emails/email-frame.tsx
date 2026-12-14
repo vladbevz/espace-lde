@@ -20,18 +20,18 @@ export function EmailFrame({
       <div className="space-y-1 border-b border-zinc-200 bg-white px-4 py-3 text-xs text-zinc-500">
         {senderName && (
           <p>
-            <span className="label-caps mr-2 text-[10px]">De</span>
+            <span className="label-caps mr-2 text-xs">De</span>
             {senderName}
           </p>
         )}
         {to !== undefined && (
           <p>
-            <span className="label-caps mr-2 text-[10px]">À</span>
+            <span className="label-caps mr-2 text-xs">À</span>
             {to ?? <span className="text-red-700">aucune adresse e-mail</span>}
           </p>
         )}
         <p className="text-sm text-black">
-          <span className="label-caps mr-2 text-[10px]">Objet</span>
+          <span className="label-caps mr-2 text-xs">Objet</span>
           {subject}
         </p>
       </div>
@@ -41,7 +41,7 @@ export function EmailFrame({
             <Logo pro={false} />
           </div>
           <div className="px-6 py-6 text-[13px] leading-relaxed whitespace-pre-line break-words text-zinc-800">{linkify(body)}</div>
-          <div className="border-t border-zinc-100 bg-zinc-50 px-6 py-4 text-center text-[10px] leading-relaxed text-zinc-400">
+          <div className="border-t border-zinc-100 bg-zinc-50 px-6 py-4 text-center text-xs leading-relaxed text-zinc-500">
             Lymar Dermo Esthetic · 34 Rue Henri Collignon, 17110 Saint-Georges-de-Didonne
             <br />
             <span className="underline">Se désinscrire</span>

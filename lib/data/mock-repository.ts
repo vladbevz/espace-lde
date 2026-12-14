@@ -1,6 +1,7 @@
 import { computeReminders, newReminders, toISODate } from "../reminders";
 import { composeEmail, reminderVars, SAMPLE_VARS } from "../emails";
-import type { Client, EmailLog, Reminder, Visit } from "../types";
+import type { Campaign, Client, EmailLog, Reminder, Visit } from "../types";
+import { campaignAudience, campaignReady } from "../campaigns";
 import { useDemoStore } from "./demo-store";
 import { initialData, type AppData } from "./initial-data";
 import { buildDemoData, isDemoId } from "./demo-data";
@@ -205,6 +206,46 @@ export const mockRepository: Repository = {
   async listEmailLogs(filter) {
     const logs = data().emailLogs;
     return filter?.clientId ? logs.filter((l) => l.clientId === filter.clientId) : logs;
+  },
+
+  // ---------------- Campaigns (mock: nothing leaves the browser)
+  async listCampaigns() {
+    return data().campaigns ?? [];
+  },
+  async saveCampaign(id, draft) {
+    const existing = id ? (data().campaigns ?? []).find((c) => c.id === id) : undefined;
+    if (id && existing?.status !== "brouillon") throw new Error("Cette campagne est déjà partie.");
+    const saved: Campaign = existing
+      ? { ...existing, ...draft }
+      : { id: uid("camp"), ...draft, status: "brouillon", createdAt: now(), launchedAt: null, finishedAt: null, total: 0, sent: 0, failed: 0 };
+    mutate((d) => {
+      const list = d.campaigns ?? [];
+      return { ...d, campaigns: existing ? list.map((c) => (c.id === id ? saved : c)) : [saved, ...list] };
+    });
+    return saved;
+  },
+  async deleteCampaign(id) {
+    mutate((d) => ({ ...d, campaigns: (d.campaigns ?? []).filter((c) => c.id !== id || c.status !== "brouillon") }));
+  },
+  async launchCampaign(id) {
+    const d = data();
+    const c = (d.campaigns ?? []).find((x) => x.id === id);
+    if (!c || c.status !== "brouillon") throw new Error("Cette campagne est déjà partie.");
+    if (!campaignReady(c)) throw new Error("Ajoutez un objet et un message.");
+    const total = campaignAudience(d.clients, d.visits, d.prestations, c.audience, today()).length;
+    if (total === 0) throw new Error("Aucune cliente ne correspond à ces critères.");
+    const at = now();
+    mutate((x) => ({
+      ...x,
+      campaigns: (x.campaigns ?? []).map((k) =>
+        k.id === id ? { ...k, status: "envoyee", launchedAt: at, finishedAt: at, total, sent: total, failed: 0 } : k,
+      ),
+    }));
+    return { total, sent: total, pending: 0, test: true };
+  },
+  async sendCampaignTest() {
+    await new Promise((r) => setTimeout(r, 400));
+    return { to: "vous" };
   },
 
   // ---------------- Settings

@@ -18,8 +18,8 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-10 gap-2 px-5",
-        xs: "h-7 gap-1 px-2 text-[10px] [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 px-3 text-[11px] [&_svg:not([class*='size-'])]:size-3.5",
+        xs: "h-7 gap-1 px-2 text-xs [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-8 gap-1.5 px-3 text-xs [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-12 gap-2 px-6",
         icon: "size-10",
         "icon-xs": "size-7 [&_svg:not([class*='size-'])]:size-3",

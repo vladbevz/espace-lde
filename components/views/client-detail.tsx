@@ -115,7 +115,7 @@ export function ClientDetail() {
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}
-            className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-zinc-400 hover:text-red-700"
+            className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-zinc-500 hover:text-red-700"
           >
             <Trash2 className="size-3.5" />
             Supprimer la fiche
@@ -186,7 +186,7 @@ function ClientCard({
       <div className="flex items-center gap-4 border-b border-zinc-100 p-4 md:p-6">
         <Monogram client={client} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="label-caps text-[10px]">Fiche cliente</p>
+          <p className="label-caps">Fiche cliente</p>
           <h1 className="mt-0.5 font-heading text-3xl leading-tight break-words text-black md:text-4xl">{fullName(client)}</h1>
           <p className="mt-1 text-xs text-zinc-500">
             Depuis {formatDate(client.createdAt)} · {visitCount} visite{visitCount > 1 ? "s" : ""}
@@ -196,19 +196,19 @@ function ClientCard({
 
       <dl className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 text-sm sm:grid-cols-3 md:p-6">
         <div className="min-w-0">
-          <dt className="label-caps text-[10px]">Téléphone</dt>
+          <dt className="label-caps">Téléphone</dt>
           <dd className="mt-1">
             {client.phone ? (
               <a href={`tel:${client.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-black underline-offset-4 hover:underline">
                 <Phone className="size-3.5" strokeWidth={1.5} /> {client.phone}
               </a>
             ) : (
-              <span className="text-zinc-400">—</span>
+              <span className="text-zinc-500">—</span>
             )}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="label-caps text-[10px]">E-mail</dt>
+          <dt className="label-caps">E-mail</dt>
           <dd className="mt-1 break-all">
             {client.email ? (
               <a href={`mailto:${client.email}`} className="inline-flex items-center gap-1.5 text-black underline-offset-4 hover:underline">
@@ -220,8 +220,8 @@ function ClientCard({
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="label-caps text-[10px]">Anniversaire</dt>
-          <dd className="mt-1">{client.birthDate ? formatDate(client.birthDate) : <span className="text-zinc-400">—</span>}</dd>
+          <dt className="label-caps">Anniversaire</dt>
+          <dd className="mt-1">{client.birthDate ? formatDate(client.birthDate) : <span className="text-zinc-500">—</span>}</dd>
         </div>
       </dl>
 
