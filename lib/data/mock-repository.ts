@@ -1,6 +1,6 @@
 import { computeReminders, newReminders, toISODate } from "../reminders";
-import { composeEmail, reminderVars, SAMPLE_VARS } from "../emails";
-import type { Campaign, Client, EmailLog, Reminder, Visit } from "../types";
+import { composeEmail, reminderVars, SAMPLE_VARS, templateFor } from "../emails";
+import type { Campaign, Client, CustomTemplate, EmailLog, Reminder, Visit } from "../types";
 import { campaignAudience, campaignReady } from "../campaigns";
 import { useDemoStore } from "./demo-store";
 import { initialData, type AppData } from "./initial-data";
@@ -37,6 +37,7 @@ function remindersFor(d: AppData): Reminder[] {
   const reminders = computeReminders(d.clients, d.visits, d.prestations, day, {
     templates: d.templates,
     stored: d.reminderStatuses,
+    customTemplates: d.customTemplates,
   });
   cache = { data: d, day, reminders };
   return reminders;
@@ -179,7 +180,7 @@ export const mockRepository: Repository = {
     const r = remindersFor(d).find((x) => x.id === id);
     if (!r) return null;
     const client = d.clients.find((c) => c.id === r.clientId);
-    const template = d.templates.find((t) => t.type === r.type);
+    const template = templateFor(r, d.templates, d.customTemplates);
     if (!client || !template) return null;
     const visit = r.visitId ? (d.visits.find((v) => v.id === r.visitId) ?? null) : null;
     const prestation = r.prestationId ? (d.prestations.find((p) => p.id === r.prestationId) ?? null) : null;
@@ -196,7 +197,7 @@ export const mockRepository: Repository = {
     return data().templates.find((t) => t.type === type)!;
   },
   async sendTestEmail(type) {
-    // Mock: nothing leaves the browser. Stage 2 will call Resend here.
+    // Mock (local dev without Supabase): nothing leaves the browser.
     const d = data();
     const t = d.templates.find((x) => x.type === type);
     if (!t) throw new Error("Modèle introuvable");
@@ -206,6 +207,25 @@ export const mockRepository: Repository = {
   async listEmailLogs(filter) {
     const logs = data().emailLogs;
     return filter?.clientId ? logs.filter((l) => l.clientId === filter.clientId) : logs;
+  },
+
+  async listCustomTemplates() {
+    return data().customTemplates ?? [];
+  },
+  async saveCustomTemplate(id, input) {
+    const existing = id ? (data().customTemplates ?? []).find((t) => t.id === id) : undefined;
+    const saved: CustomTemplate = existing ? { ...existing, ...input } : { id: uid("tpl"), ...input, createdAt: now() };
+    mutate((d) => {
+      const list = d.customTemplates ?? [];
+      return { ...d, customTemplates: existing ? list.map((t) => (t.id === id ? saved : t)) : [...list, saved] };
+    });
+    return saved;
+  },
+  async deleteCustomTemplate(id) {
+    mutate((d) => ({ ...d, customTemplates: (d.customTemplates ?? []).filter((t) => t.id !== id) }));
+  },
+  async sendCustomTestEmail() {
+    await new Promise((r) => setTimeout(r, 400));
   },
 
   // ---------------- Campaigns (mock: nothing leaves the browser)

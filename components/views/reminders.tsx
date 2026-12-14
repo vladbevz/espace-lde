@@ -40,7 +40,7 @@ export function Reminders() {
       <PageHeader
         eyebrow="Relances clientes"
         title="Rappels"
-        description="Les e-mails partent tout seuls à la date prévue. Vous n'avez rien à faire, sauf appeler les clientes sans e-mail. (Version de test : aucun e-mail réel n'est envoyé.)"
+        description="Les e-mails partent tout seuls à la date prévue. Vous n'avez rien à faire, sauf appeler les clientes sans e-mail."
       />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-10">

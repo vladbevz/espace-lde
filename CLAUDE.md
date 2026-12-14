@@ -39,7 +39,8 @@ data goes directly into the database by script.
   layouts must always render `{children}`. Middleware is `proxy.ts`.
 - Pages: `app/(app)/<route>/page.tsx` is a thin server file (metadata) rendering a client view from `components/views/`.
 - Product decisions agreed with the client are listed in README ("Узгоджені рішення"): all e-mails automatic,
-  4 reminder types, renewal sent once even when long overdue, imported clients opted in, 6-item menu
+  4 built-in reminder types + her own automatic e-mails (`personnalise`, `CustomTemplate`: service or zone,
+  N days after a visit, only visits from the template's creation day, stale after 7 days), renewal sent once even when long overdue, imported clients opted in, 6-item menu
   (Accueil, Clientes, Rappels, Campagnes, Prestations, Paramètres). The app is a mailer + client database.
   Keep the app simple for a non-technical user: prefer fewer screens and sensible defaults over options.
   Reminder e-mails are automatic, so the UI never asks her to send them: reminders are grouped by `reminderGroup()` (à contacter /

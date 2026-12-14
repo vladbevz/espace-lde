@@ -492,7 +492,7 @@ function Summary({
       const { newReminders } = await repository.addVisit({ clientId: client.id, prestationId, date, type, price, notes });
       const lines = newReminders
         .filter((r) => r.type !== "anniversaire")
-        .map((r) => `Rappel ${REMINDER_TYPE_LABELS[r.type].toLowerCase()} prévu le ${formatDate(r.dueDate)}`);
+        .map((r) => `${r.customName ? `E-mail « ${r.customName} »` : `Rappel ${REMINDER_TYPE_LABELS[r.type].toLowerCase()}`} prévu le ${formatDate(r.dueDate)}`);
       onSaved(lines, fullName(client), client.id);
     } finally {
       setSaving(false);

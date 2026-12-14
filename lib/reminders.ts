@@ -1,6 +1,7 @@
 import { addDays, differenceInCalendarDays, format, getDaysInMonth, parseISO } from "date-fns";
 import type {
   Client,
+  CustomTemplate,
   EmailTemplate,
   Prestation,
   Reminder,
@@ -27,6 +28,7 @@ export const DEFAULT_STALE_DAYS: Record<ReminderType, number> = {
   correction_manquee: 120,
   renouvellement: Number.POSITIVE_INFINITY,
   anniversaire: 7,
+  personnalise: 7, // aftercare-type messages make no sense weeks late
 };
 
 /** Days before due date during which a manual-validation reminder becomes "à valider". */
@@ -45,6 +47,7 @@ export type ReminderTemplateConfig = Pick<EmailTemplate, "type" | "active" | "au
 export interface ComputeOptions {
   templates?: ReminderTemplateConfig[];
   stored?: Record<string, StoredReminderStatus>;
+  customTemplates?: CustomTemplate[];
   staleDays?: Partial<Record<ReminderType, number>>;
 }
 
@@ -102,6 +105,8 @@ function birthdayIn(birth: Date, year: number): Date {
  * 5. anniversaire — only with a birth date and marketing consent.
  * 6. No e-mail / no consent → `block` is set, the reminder cannot be sent.
  * 7. Manual statuses (`envoye`, `deja_reserve`, `contacte`, `ignore`) from `options.stored` are kept.
+ * 8. personnalise — each active custom template, `delayDays` after every visit (not a consultation) of its
+ *    service or zone, for visits dated on/after the day the template was created (old history never triggers it).
  */
 export function computeReminders(
   clients: Client[],
@@ -115,6 +120,7 @@ export function computeReminders(
   const isActive = (type: ReminderType) => templateByType.get(type)?.active ?? true;
   const stale = { ...DEFAULT_STALE_DAYS, ...options.staleDays };
   const stored = options.stored ?? {};
+  const customTemplates = (options.customTemplates ?? []).filter((t) => t.active);
 
   const visitsByClient = new Map<string, Visit[]>();
   for (const v of visits) {
@@ -204,6 +210,26 @@ export function computeReminders(
       }
     }
 
+    // Rule 8 — her own automatic e-mails.
+    for (const t of customTemplates) {
+      const from = t.createdAt.slice(0, 10);
+      for (const v of clientVisits) {
+        if (v.type === "consultation" || v.date < from || !matchesCustom(t, v, prestationById)) continue;
+        push({
+          id: `personnalise:${t.id}:${v.id}`,
+          clientId: client.id,
+          visitId: v.id,
+          type: "personnalise",
+          dueDate: plusDays(v.date, t.delayDays),
+          zone: zoneOfVisit(v, prestationById),
+          prestationId: v.prestationId,
+          block,
+          templateId: t.id,
+          customName: t.name,
+        });
+      }
+    }
+
     // Rule 5 — birthday, opt-in only.
     if (isActive("anniversaire") && client.birthDate && client.marketingConsent) {
       const due = nextBirthday(client.birthDate, today, stale.anniversaire);
@@ -221,6 +247,15 @@ export function computeReminders(
   }
 
   return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id));
+}
+
+export function matchesCustom(
+  t: Pick<CustomTemplate, "zone" | "prestationId">,
+  v: Pick<Visit, "prestationId">,
+  prestationById: Map<string, Prestation>,
+): boolean {
+  if (t.prestationId) return v.prestationId === t.prestationId;
+  return !!t.zone && prestationById.get(v.prestationId)?.zone === t.zone;
 }
 
 function zoneOfVisit(v: Visit, prestationById: Map<string, Prestation>): string | null {

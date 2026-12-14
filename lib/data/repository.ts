@@ -1,6 +1,7 @@
 import type {
   Campaign,
   Client,
+  CustomTemplate,
   EmailLog,
   EmailTemplate,
   Prestation,
@@ -47,6 +48,8 @@ export interface ExportBundle {
   reminders: Reminder[];
   emailLogs: EmailLog[];
 }
+
+export type CustomTemplateInput = Omit<CustomTemplate, "id" | "createdAt">;
 
 /** What she edits on a campaign before it leaves. */
 export type CampaignDraft = Pick<Campaign, "subject" | "body" | "audience">;
@@ -99,6 +102,13 @@ export interface Repository {
   updateTemplate(type: ReminderType, patch: Partial<Omit<EmailTemplate, "type">>): Promise<EmailTemplate>;
   sendTestEmail(type: ReminderType): Promise<void>;
   listEmailLogs(filter?: { clientId?: string }): Promise<EmailLog[]>;
+  /** Her own automatic e-mails, tied to a service or a zone. */
+  listCustomTemplates(): Promise<CustomTemplate[]>;
+  /** Creates (id = null) or updates one. */
+  saveCustomTemplate(id: string | null, input: CustomTemplateInput): Promise<CustomTemplate>;
+  deleteCustomTemplate(id: string): Promise<void>;
+  /** Sends a text (filled with sample values) to her own address. */
+  sendCustomTestEmail(draft: Pick<CustomTemplateInput, "subject" | "body">): Promise<void>;
 
   // Campaigns (one-off e-mails she writes herself, e.g. Black Friday)
   listCampaigns(): Promise<Campaign[]>;

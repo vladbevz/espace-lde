@@ -9,7 +9,7 @@ import {
   zoneKeyOf,
 } from "./reminders";
 import { SEED_PRESTATIONS } from "./data/seed-prestations";
-import type { Client, Reminder, Visit } from "./types";
+import type { Client, CustomTemplate, Reminder, Visit } from "./types";
 
 const P = SEED_PRESTATIONS;
 const TODAY = "2026-12-07";
@@ -318,5 +318,50 @@ describe("suggestVisit", () => {
     const lash = P.find((p) => p.id === "soin-lashlift")!;
     expect(suggestVisit("c1", lash, TODAY, [], P)).toMatchObject({ type: "soin", price: 50 });
     expect(zoneKeyOf(lash)).toBe("lashlift");
+  });
+});
+
+describe("rule 8 — her own automatic e-mails", () => {
+  const lips = P.find((p) => p.zone === "levres")!;
+  const tpl = (over: Partial<CustomTemplate> = {}): CustomTemplate => ({
+    id: "t1",
+    name: "Soins lèvres",
+    zone: "levres",
+    prestationId: null,
+    delayDays: 1,
+    subject: "Vos lèvres",
+    body: "Bonjour {prenom}",
+    active: true,
+    createdAt: "2026-12-01T09:00:00.000Z",
+    ...over,
+  });
+  const run = (visits: Visit[], t: CustomTemplate, today = TODAY) =>
+    byType(computeReminders([client()], visits, P, today, { customTemplates: [t] }), "personnalise");
+
+  it("follows every visit of the zone after the delay, named after the template", () => {
+    const v = visit({ prestationId: lips.id, date: "2026-12-05", type: "procedure" });
+    const r = run([v], tpl({ delayDays: 2 }));
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ id: `personnalise:t1:${v.id}`, dueDate: "2026-12-07", templateId: "t1", customName: "Soins lèvres" });
+  });
+
+  it("can target a single service", () => {
+    const v = visit({ prestationId: lips.id, date: "2026-12-05", type: "procedure" });
+    const other = visit({ prestationId: "sourcils-poudre", date: "2026-12-05", type: "procedure" });
+    expect(run([v, other], tpl({ zone: null, prestationId: "sourcils-poudre" })).map((r) => r.visitId)).toEqual([other.id]);
+  });
+
+  it("ignores consultations, visits before the template existed, and switched-off templates", () => {
+    const consult = visit({ prestationId: lips.id, date: "2026-12-05", type: "consultation" });
+    const old = visit({ prestationId: lips.id, date: "2026-11-20", type: "procedure" });
+    expect(run([consult, old], tpl())).toEqual([]);
+    const v = visit({ prestationId: lips.id, date: "2026-12-05", type: "procedure" });
+    expect(run([v], tpl({ active: false }))).toEqual([]);
+  });
+
+  it("is not sent once more than a week late", () => {
+    const v = visit({ prestationId: lips.id, date: "2026-12-02", type: "procedure" });
+    expect(run([v], tpl(), "2026-12-10")).toHaveLength(1);
+    expect(run([v], tpl(), "2026-12-11")).toEqual([]);
   });
 });

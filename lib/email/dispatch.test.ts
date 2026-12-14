@@ -90,3 +90,22 @@ describe("e-mail rendering", () => {
     expect(toText("Bonjour", "https://u")).toContain("Se désinscrire : https://u");
   });
 });
+
+describe("planDispatch — her own e-mails", () => {
+  it("sends a custom template with its own text", () => {
+    const d = workspace({
+      clients: [client("a")],
+      visits: [visit("v1", "a", "2026-12-13")],
+      customTemplates: [
+        {
+          id: "t1", name: "Soins", zone: "sourcils", prestationId: null, delayDays: 1, subject: "Vos sourcils, {prenom}",
+          body: "Après votre {prestation} du {date_seance}", active: true, createdAt: "2026-12-01T00:00:00Z",
+        },
+      ],
+    });
+    const plan = planDispatch(d, TODAY);
+    expect(plan.send.map((m) => m.reminder.id)).toEqual(["personnalise:t1:v1"]);
+    expect(plan.send[0].subject).toBe("Vos sourcils, Camille");
+    expect(plan.send[0].body).toContain("13/12/2026");
+  });
+});

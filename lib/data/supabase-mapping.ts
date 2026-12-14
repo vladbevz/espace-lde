@@ -3,6 +3,7 @@ import type {
   Campaign,
   CampaignAudience,
   Client,
+  CustomTemplate,
   EmailLog,
   EmailTemplate,
   Prestation,
@@ -273,9 +274,45 @@ export function fromCampaignDraft(c: Partial<Pick<Campaign, "subject" | "body" |
   return row;
 }
 
+export interface CustomTemplateRow {
+  id: string;
+  name: string;
+  zone: string | null;
+  prestation_id: string | null;
+  delay_days: number;
+  subject: string;
+  body: string;
+  active: boolean;
+  created_at: string;
+}
+
+export const toCustomTemplate = (r: CustomTemplateRow): CustomTemplate => ({
+  id: r.id,
+  name: r.name,
+  zone: r.zone,
+  prestationId: r.prestation_id,
+  delayDays: r.delay_days,
+  subject: r.subject,
+  body: r.body,
+  active: r.active,
+  createdAt: r.created_at,
+});
+
+export function fromCustomTemplate(t: Partial<Omit<CustomTemplate, "id" | "createdAt">>): Partial<CustomTemplateRow> {
+  const row: Partial<CustomTemplateRow> = {};
+  if (t.name !== undefined) row.name = t.name;
+  if (t.zone !== undefined) row.zone = t.zone;
+  if (t.prestationId !== undefined) row.prestation_id = t.prestationId;
+  if (t.delayDays !== undefined) row.delay_days = t.delayDays;
+  if (t.subject !== undefined) row.subject = t.subject;
+  if (t.body !== undefined) row.body = t.body;
+  if (t.active !== undefined) row.active = t.active;
+  return row;
+}
+
 /** Everything the app works on, in the same shape as the in-browser store. */
 export async function loadAppData(supabase: SupabaseClient): Promise<AppData> {
-  const [clients, visits, prestations, templates, settings, statuses, logs, campaigns] = await Promise.all([
+  const [clients, visits, prestations, templates, settings, statuses, logs, campaigns, custom] = await Promise.all([
     selectAll<ClientRow>(supabase, "clients", "id"),
     selectAll<VisitRow>(supabase, "visits", "id"),
     selectAll<PrestationRow>(supabase, "prestations", "sort_order"),
@@ -284,6 +321,7 @@ export async function loadAppData(supabase: SupabaseClient): Promise<AppData> {
     selectAll<ReminderStatusRow>(supabase, "reminder_statuses", "reminder_id"),
     selectAll<EmailLogRow>(supabase, "email_logs", "sent_at"),
     selectAll<CampaignRow>(supabase, "campaigns", "created_at"),
+    selectAll<CustomTemplateRow>(supabase, "custom_templates", "created_at"),
   ]);
   if (!settings[0]) throw new Error("settings: ligne manquante");
   return {
@@ -295,5 +333,6 @@ export async function loadAppData(supabase: SupabaseClient): Promise<AppData> {
     reminderStatuses: toReminderStatuses(statuses),
     emailLogs: logs.map(toEmailLog).reverse(), // newest first, like the browser store
     campaigns: campaigns.map(toCampaign).reverse(), // newest first
+    customTemplates: custom.map(toCustomTemplate),
   };
 }

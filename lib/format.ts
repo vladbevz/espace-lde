@@ -54,4 +54,5 @@ export const REMINDER_TYPE_DESCRIPTIONS: Record<ReminderType, string> = {
   correction_manquee: "La retouche incluse n'a pas été faite dans les délais.",
   renouvellement: "Rappel d'entretien après la dernière séance sur la zone.",
   anniversaire: "Message d'anniversaire (option, avec consentement).",
+  personnalise: "E-mail que vous avez créé, envoyé quelques jours après une prestation.",
 };

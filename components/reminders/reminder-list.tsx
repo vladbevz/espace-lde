@@ -12,7 +12,7 @@ import { repository, type EmailPreview, type ManualReminderStatus } from "@/lib/
 import { useRepoQuery, useToday } from "@/hooks/use-repository";
 import { reminderGroup } from "@/lib/reminders";
 import { ZONE_LABELS } from "@/lib/data/seed-prestations";
-import { REMINDER_TYPE_LABELS } from "@/lib/data/seed-templates";
+import { reminderLabel } from "@/lib/data/seed-templates";
 import { formatDate, fullName, relativeDays, REMINDER_STATUS_LABELS } from "@/lib/format";
 import type { Client, Prestation, Reminder } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -98,7 +98,7 @@ export function ReminderList({
               <button type="button" onClick={() => setPreview(r)} className="min-w-0 flex-1 text-left">
                 {showClient && client && <p className="truncate text-sm font-medium text-black">{fullName(client)}</p>}
                 <p className={cn("truncate text-xs text-zinc-500", !showClient && "text-sm text-black")}>
-                  {REMINDER_TYPE_LABELS[r.type]}
+                  {reminderLabel(r)}
                   {subject && <span className="text-zinc-500"> · {subject}</span>}
                 </p>
                 <p className="mt-0.5 text-xs text-zinc-600 tabular-nums">{reminderWhen(r, today)}</p>
@@ -182,7 +182,7 @@ export function ReminderPreviewDialog({ reminder, onClose }: { reminder: Reminde
     <Dialog open={!!reminder} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92dvh] gap-0 overflow-y-auto p-0 sm:max-w-2xl">
         <div className="border-b border-zinc-100 px-5 py-4 pr-12">
-          <DialogTitle className="font-heading text-2xl font-normal">{reminder ? REMINDER_TYPE_LABELS[reminder.type] : ""}</DialogTitle>
+          <DialogTitle className="font-heading text-2xl font-normal">{reminder ? reminderLabel(reminder) : ""}</DialogTitle>
           <DialogDescription>
             {client ? fullName(client) : ""}
             {reminder && today ? ` · ${reminderWhen(reminder, today)}` : ""}

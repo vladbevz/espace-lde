@@ -1,7 +1,7 @@
 "use client";
 
 import { computeReminders, newReminders, toISODate } from "../reminders";
-import { composeEmail, reminderVars } from "../emails";
+import { composeEmail, reminderVars, templateFor } from "../emails";
 import type { Client, Reminder, Visit } from "../types";
 import { supabaseBrowser } from "../supabase/browser";
 import type { AppData } from "./initial-data";
@@ -9,13 +9,16 @@ import { buildDemoData, DEMO_PREFIX, isDemoId } from "./demo-data";
 import {
   fromCampaignDraft,
   fromClient,
+  fromCustomTemplate,
   fromPrestation,
   fromSettings,
   fromTemplate,
   fromVisit,
   loadAppData,
   toCampaign,
+  toCustomTemplate,
   type CampaignRow,
+  type CustomTemplateRow,
 } from "./supabase-mapping";
 import type { CampaignLaunchResult, ClientInput, Repository, VisitInput } from "./repository";
 
@@ -64,6 +67,7 @@ function remindersFor(d: AppData): Reminder[] {
   const reminders = computeReminders(d.clients, d.visits, d.prestations, day, {
     templates: d.templates,
     stored: d.reminderStatuses,
+    customTemplates: d.customTemplates,
   });
   cache = { data: d, day, reminders };
   return reminders;
@@ -215,7 +219,7 @@ export const supabaseRepository: Repository = {
     const r = remindersFor(d).find((x) => x.id === id);
     if (!r) return null;
     const client = d.clients.find((c) => c.id === r.clientId);
-    const template = d.templates.find((t) => t.type === r.type);
+    const template = templateFor(r, d.templates, d.customTemplates);
     if (!client || !template) return null;
     const visit = r.visitId ? (d.visits.find((v) => v.id === r.visitId) ?? null) : null;
     const prestation = r.prestationId ? (d.prestations.find((p) => p.id === r.prestationId) ?? null) : null;
@@ -238,6 +242,32 @@ export const supabaseRepository: Repository = {
   async listEmailLogs(filter) {
     const logs = data().emailLogs;
     return filter?.clientId ? logs.filter((l) => l.clientId === filter.clientId) : logs;
+  },
+
+  async listCustomTemplates() {
+    return data().customTemplates ?? [];
+  },
+  async saveCustomTemplate(id, input) {
+    const row = fromCustomTemplate(input);
+    const res = check(
+      id
+        ? await db().from("custom_templates").update(row).eq("id", id).select().single()
+        : await db().from("custom_templates").insert(row).select().single(),
+      "Enregistrement de l'e-mail",
+    );
+    const saved = toCustomTemplate(res.data as CustomTemplateRow);
+    mutate((d) => {
+      const list = d.customTemplates ?? [];
+      return { ...d, customTemplates: id ? list.map((t) => (t.id === id ? saved : t)) : [...list, saved] };
+    });
+    return saved;
+  },
+  async deleteCustomTemplate(id) {
+    check(await db().from("custom_templates").delete().eq("id", id), "Suppression de l'e-mail");
+    mutate((d) => ({ ...d, customTemplates: (d.customTemplates ?? []).filter((t) => t.id !== id) }));
+  },
+  async sendCustomTestEmail(draft) {
+    await postJson("/api/emails/test", draft);
   },
 
   // ---------------- Campaigns

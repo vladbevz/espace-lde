@@ -58,7 +58,8 @@ export interface Visit {
   source: Source;
 }
 
-export type ReminderType = "merci_avis" | "correction_manquee" | "renouvellement" | "anniversaire";
+/** personnalise = an automatic e-mail she created herself (CustomTemplate), tied to a service or zone. */
+export type ReminderType = "merci_avis" | "correction_manquee" | "renouvellement" | "anniversaire" | "personnalise";
 /** `contacte`: no e-mail, Anastasiia called or texted the client herself. */
 export type ReminderStatus = "prevu" | "a_valider" | "envoye" | "deja_reserve" | "contacte" | "ignore";
 
@@ -77,6 +78,22 @@ export interface Reminder {
   zone: string | null;
   prestationId: string | null;
   block: ReminderBlock | null;
+  /** personnalise only: the CustomTemplate it comes from, and its name for display. */
+  templateId?: string;
+  customName?: string;
+}
+
+/** Automatic e-mail she adds herself: sent N days after a visit for a service (or every service of a zone). */
+export interface CustomTemplate {
+  id: string;
+  name: string; // shown in her lists, never to the client
+  zone: string | null; // every service of this zone…
+  prestationId: string | null; // …or this single service
+  delayDays: number; // after the visit date
+  subject: string;
+  body: string; // same variables as the built-in templates
+  active: boolean;
+  createdAt: string; // ISO datetime — only visits from that day on trigger it
 }
 
 export interface EmailTemplate {

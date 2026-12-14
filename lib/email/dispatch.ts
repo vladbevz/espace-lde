@@ -1,4 +1,4 @@
-import { composeEmail, reminderVars } from "../emails";
+import { composeEmail, reminderVars, templateFor } from "../emails";
 import { computeReminders } from "../reminders";
 import type { AppData } from "../data/initial-data";
 import type { Reminder } from "../types";
@@ -36,11 +36,12 @@ export function planDispatch(data: AppData, today: string, opts: { onlyIds?: str
   const reminders = computeReminders(data.clients, data.visits, data.prestations, today, {
     templates: data.templates,
     stored: data.reminderStatuses,
+    customTemplates: data.customTemplates,
   });
   const clients = new Map(data.clients.map((c) => [c.id, c]));
   const visits = new Map(data.visits.map((v) => [v.id, v]));
   const prestations = new Map(data.prestations.map((p) => [p.id, p]));
-  const templates = new Map(data.templates.map((t) => [t.type, t]));
+  const template = (r: Reminder) => templateFor(r, data.templates, data.customTemplates);
   const only = opts.onlyIds ? new Set(opts.onlyIds) : null;
   const limit = opts.limit ?? DAILY_LIMIT;
 
@@ -48,7 +49,7 @@ export function planDispatch(data: AppData, today: string, opts: { onlyIds?: str
     .filter((r) => (only ? only.has(r.id) : r.dueDate <= today))
     .filter((r) => r.status === "prevu" && !r.block)
     .filter((r) => {
-      const t = templates.get(r.type);
+      const t = template(r);
       return t && t.active && (only || t.autoSend);
     })
     // Oldest first, so a backlog drains in order
@@ -57,11 +58,11 @@ export function planDispatch(data: AppData, today: string, opts: { onlyIds?: str
   const send: PlannedEmail[] = [];
   for (const r of due.slice(0, limit)) {
     const client = clients.get(r.clientId);
-    const template = templates.get(r.type);
-    if (!client?.email || !template) continue;
+    const tpl = template(r);
+    if (!client?.email || !tpl) continue;
     const visit = r.visitId ? (visits.get(r.visitId) ?? null) : null;
     const prestation = r.prestationId ? (prestations.get(r.prestationId) ?? null) : null;
-    const { subject, body } = composeEmail(template, reminderVars(r, client, visit, prestation, data.settings));
+    const { subject, body } = composeEmail(tpl, reminderVars(r, client, visit, prestation, data.settings));
     send.push({ reminder: r, to: client.email, subject, body });
   }
   return { send, deferred: Math.max(0, due.length - limit) };
@@ -70,8 +71,11 @@ export function planDispatch(data: AppData, today: string, opts: { onlyIds?: str
 const escapeHtml = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-/** Plain-text template → simple, brand-styled HTML (links clickable, line breaks kept). */
-export function toHtml(body: string, unsubscribeUrl: string): string {
+/**
+ * Plain-text template → simple, brand-styled HTML (links clickable, line breaks kept).
+ * `unsubscribeUrl` null = service e-mail (password reset) without the unsubscribe line.
+ */
+export function toHtml(body: string, unsubscribeUrl: string | null): string {
   const text = escapeHtml(body)
     .replace(/https?:\/\/[^\s<]+/g, (url) => `<a href="${url}" style="color:#000">${url}</a>`)
     .replace(/\n/g, "<br>");
@@ -80,8 +84,10 @@ export function toHtml(body: string, unsubscribeUrl: string): string {
 <p style="text-align:center;letter-spacing:6px;font-size:20px;margin:0 0 4px">LYMAR</p>
 <p style="text-align:center;letter-spacing:3px;font-size:10px;color:#71717a;margin:0 0 32px;font-family:Arial,sans-serif">DERMO ESTHETIC</p>
 <div>${text}</div>
-<p style="margin-top:40px;font-size:12px;color:#71717a;font-family:Arial,sans-serif">Lymar Dermo Esthetic · Saint-Georges-de-Didonne<br>
-Vous ne souhaitez plus recevoir ces e-mails ? <a href="${unsubscribeUrl}" style="color:#71717a">Se désinscrire</a></p>
+<p style="margin-top:40px;font-size:12px;color:#71717a;font-family:Arial,sans-serif">Lymar Dermo Esthetic · Saint-Georges-de-Didonne${
+    unsubscribeUrl ? `<br>
+Vous ne souhaitez plus recevoir ces e-mails ? <a href="${unsubscribeUrl}" style="color:#71717a">Se désinscrire</a>` : ""
+  }</p>
 </div></body></html>`;
 }
 

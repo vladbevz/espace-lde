@@ -6,7 +6,7 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, supabaseConfigured } from "@/li
 // Data itself is protected by RLS (only app_users see anything); this guard only keeps the screens private.
 
 /** Reachable without a session. */
-const PUBLIC = ["/login", "/desinscription", "/api/unsubscribe", "/api/cron/"];
+const PUBLIC = ["/login", "/mot-de-passe", "/desinscription", "/api/unsubscribe", "/api/cron/", "/api/password/"];
 const isPublic = (path: string) => PUBLIC.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p));
 
 export async function proxy(request: NextRequest) {

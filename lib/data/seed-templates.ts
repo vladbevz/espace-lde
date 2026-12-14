@@ -100,4 +100,8 @@ export const REMINDER_TYPE_LABELS: Record<ReminderType, string> = {
   correction_manquee: "Retouche manquée",
   renouvellement: "Renouvellement",
   anniversaire: "Anniversaire",
+  personnalise: "E-mail personnalisé",
 };
+
+/** Display name of a reminder: her own name for custom e-mails. */
+export const reminderLabel = (r: { type: ReminderType; customName?: string }) => r.customName ?? REMINDER_TYPE_LABELS[r.type];
