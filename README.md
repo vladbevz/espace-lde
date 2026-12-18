@@ -3,7 +3,7 @@
 Закритий кабінет (міні-CRM) для Anastasiia Lymar — Lymar Dermo Esthetic.
 Розгортання: `espace.lymardermoesthetic.fr`. Публічний сайт — окремий репо `vladbevz/lymar`.
 
-**Етап 2 — база Supabase + листи через Resend.** Дані в Supabase (проєкт `lymar-espace`, Париж), вхід — Supabase Auth
+**Етап 2 — база Supabase + листи через Resend.** Дані в Supabase (проєкт `lymar-espace`, Париж, в організації Anastasiia), вхід — Supabase Auth
 (e-mail + пароль, доступ лише акаунтам із таблиці `app_users`), нагадування надсилає щоденний cron Vercel.
 
 ## Запуск
@@ -181,4 +181,3 @@ shadcn/ui (Base UI) · zustand + persist · date-fns (fr) · vitest.
 ### Ще не зроблено
 
 - Перенесення ~700 клієнток і паперової історії візитів у базу (скрипт на основі `lib/import/`).
-- Передати організацію Supabase на акаунт Anastasiia.
