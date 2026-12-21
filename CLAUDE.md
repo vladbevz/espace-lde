@@ -40,8 +40,8 @@ data goes directly into the database by script.
 - Pages: `app/(app)/<route>/page.tsx` is a thin server file (metadata) rendering a client view from `components/views/`.
 - Product decisions agreed with the client are listed in README ("Узгоджені рішення"): all e-mails automatic,
   4 built-in reminder types + her own automatic e-mails (`personnalise`, `CustomTemplate`: service or zone,
-  N days after a visit, only visits from the template's creation day, stale after 7 days), built-in texts per zone or
-  service (`TemplateVariant`: service → zone → general text; all e-mail texts live in Campagnes → E-mails automatiques), renewal sent once even when long overdue, imported clients opted in, 6-item menu
+  N days after a visit, only visits from the template's creation day, stale after 7 days), own text per procedure (zone) for
+  correction_manquee and renouvellement only (`TemplateVariant`, else the general text; all e-mail texts live in Campagnes → E-mails automatiques), renewal sent once even when long overdue, imported clients opted in, 6-item menu
   (Accueil, Clientes, Rappels, Campagnes, Prestations, Paramètres). The app is a mailer + client database.
   Keep the app simple for a non-technical user: prefer fewer screens and sensible defaults over options.
   Reminder e-mails are automatic, so the UI never asks her to send them: reminders are grouped by `reminderGroup()` (à contacter /

@@ -92,7 +92,7 @@ export function AutoEmails() {
     <>
       <p className="mb-6 max-w-2xl text-sm text-zinc-600">
         Touchez un e-mail pour modifier son texte — vous pouvez en écrire un
-        différent pour chaque prestation — ou créez le vôtre.
+        différent pour chaque procédure — ou créez le vôtre.
       </p>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <div className="grid h-fit content-start gap-4">
@@ -117,9 +117,7 @@ export function AutoEmails() {
                     </span>
                     {variantCount(variants, t.type) > 0 && (
                       <span className="text-xs text-zinc-600">
-                        + {variantCount(variants, t.type)} texte
-                        {variantCount(variants, t.type) > 1 ? "s" : ""} par
-                        prestation
+                        {procedureTexts(variantCount(variants, t.type))}
                       </span>
                     )}
                   </button>
@@ -203,6 +201,8 @@ export function AutoEmails() {
 const variantCount = (variants: TemplateVariant[], type: ReminderType) =>
   variants.filter((v) => v.type === type).length;
 
+const procedureTexts = (n: number) => `+ ${n} texte${n > 1 ? "s" : ""} par procédure`;
+
 function delayLabel(days: number) {
   if (days === 0) return "le jour même";
   if (days === 1) return "le lendemain";
@@ -248,33 +248,41 @@ type Target = Pick<CustomTemplate, "zone" | "prestationId">;
 const targetValue = (t: Target) =>
   t.prestationId ? `presta:${t.prestationId}` : t.zone ? `zone:${t.zone}` : "";
 
-/** Zone or service picker, shared by her own e-mails and the per-service texts. */
+/** Procedures as she names them (Sourcils, Lèvres, Yeux…): the zones of her active services. */
+function procedures(
+  prestations: Prestation[],
+  keep: (p: Prestation) => boolean = () => true,
+) {
+  return [
+    ...new Set(
+      prestations
+        .filter((p) => p.active && p.zone && ZONE_LABELS[p.zone] && keep(p))
+        .map((p) => p.zone!),
+    ),
+  ];
+}
+
+/**
+ * Procedure picker for her own e-mails: one line per procedure. Services without a procedure (tinting,
+ * combo) are listed by name; consultations are left out since no automatic e-mail follows them.
+ */
 function TargetSelect({
   id,
   prestations,
   value,
-  keep,
-  taken = [],
   onChange,
 }: {
   id: string;
   prestations: Prestation[];
   value: string;
-  /** A service kept in the list even when switched off (the one already chosen). */
-  keep?: string | null;
-  /** Targets that already have their own text. */
-  taken?: string[];
   onChange: (t: Target) => void;
 }) {
-  const zones = [
-    ...new Set(
-      prestations
-        .filter((p) => p.active && p.zone && ZONE_LABELS[p.zone])
-        .map((p) => p.zone!),
-    ),
-  ];
-  const services = prestations.filter((p) => p.active || p.id === keep);
-  const free = (v: string) => v === value || !taken.includes(v);
+  const standalone = prestations.filter(
+    (p) =>
+      (p.active || `presta:${p.id}` === value) &&
+      !p.zone &&
+      p.visitType !== "consultation",
+  );
   return (
     <select
       id={id}
@@ -292,24 +300,26 @@ function TargetSelect({
       }}
     >
       <option value="">Choisir…</option>
-      <optgroup label="Toute une zone">
-        {zones
-          .filter((z) => free(`zone:${z}`))
-          .map((z) => (
-            <option key={z} value={`zone:${z}`}>
-              {ZONE_LABELS[z]} — toutes les prestations
-            </option>
-          ))}
-      </optgroup>
-      <optgroup label="Une seule prestation">
-        {services
-          .filter((p) => free(`presta:${p.id}`))
-          .map((p) => (
-            <option key={p.id} value={`presta:${p.id}`}>
-              {p.name}
-            </option>
-          ))}
-      </optgroup>
+      {procedures(prestations).map((z) => (
+        <option key={z} value={`zone:${z}`}>
+          {ZONE_LABELS[z]}
+        </option>
+      ))}
+      {standalone.map((p) => (
+        <option key={p.id} value={`presta:${p.id}`}>
+          {p.name}
+        </option>
+      ))}
+      {value.startsWith("presta:") &&
+        !standalone.some((p) => `presta:${p.id}` === value) && (
+          // chosen earlier as a single service: kept so the e-mail still shows what it is tied to
+          <option value={value}>
+            {targetLabel(
+              { zone: null, prestationId: value.slice(7) },
+              prestations,
+            )}
+          </option>
+        )}
     </select>
   );
 }
@@ -324,14 +334,19 @@ function sampleService(
     return prestations.find((p) => p.id === t.prestationId)?.name ?? "";
   if (t.zone)
     return (
-      prestations.find((p) => p.zone === t.zone)?.name ??
+      prestations.find((p) => p.zone === t.zone && p.active)?.name ??
       SAMPLE_VARS(settings).prestation
     );
   return SAMPLE_VARS(settings).prestation;
 }
 
-/** "general", a variant id, or "new" while she writes a text for another service. */
-type TextChoice = string;
+/** Built-in e-mails that can have their own text per procedure, and which procedures they concern. */
+const PER_PROCEDURE: Partial<Record<ReminderType, (p: Prestation) => boolean>> =
+  {
+    correction_manquee: (p) =>
+      p.includesCorrection && p.correctionDelayDays != null,
+    renouvellement: (p) => p.renewalDelayDays != null,
+  };
 
 function TemplateEditor({
   template,
@@ -344,19 +359,14 @@ function TemplateEditor({
   prestations: Prestation[];
   variants: TemplateVariant[];
 }) {
-  const perService =
-    template.type !== "anniversaire" && template.type !== "personnalise";
-  const own = variants.filter((v) => v.type === template.type);
-  const [choice, setChoice] = React.useState<TextChoice>("general");
-  const variant = own.find((v) => v.id === choice);
-  const current =
-    choice === "general" || choice === "new" || variant ? choice : "general"; // deleted elsewhere → general
-
-  const options = [
-    { value: "general", label: "Texte général" },
-    ...own.map((v) => ({ value: v.id, label: targetLabel(v, prestations) })),
-    { value: "new", label: "+ Pour une prestation" },
-  ];
+  const concerns = PER_PROCEDURE[template.type];
+  const zones = concerns ? procedures(prestations, concerns) : [];
+  const [zone, setZone] = React.useState<string>(""); // "" = texte général
+  const variant = zone
+    ? variants.find(
+        (v) => v.type === template.type && v.zone === zone && !v.prestationId,
+      )
+    : undefined;
 
   return (
     <div className="grid min-w-0 gap-6 2xl:grid-cols-2">
@@ -370,76 +380,67 @@ function TemplateEditor({
           </p>
         </div>
 
-        {perService && (
+        {zones.length > 0 && (
           <div className="grid gap-2">
-            <p className="label-caps">Quel texte ?</p>
-            <Chips options={options} value={current} onChange={setChoice} />
+            <p className="label-caps">Pour quelle procédure ?</p>
+            <Chips
+              options={[
+                { value: "", label: "Toutes" },
+                ...zones.map((z) => ({ value: z, label: ZONE_LABELS[z] })),
+              ]}
+              value={zone}
+              onChange={setZone}
+            />
             <p className="text-xs text-zinc-600">
-              {current === "general"
-                ? own.length > 0
-                  ? "Envoyé pour toutes les autres prestations."
-                  : "Envoyé pour toutes les prestations. Ajoutez un texte différent pour une zone ou une prestation si vous le souhaitez."
-                : "Envoyé à la place du texte général pour cette zone ou cette prestation."}
+              {!zone
+                ? "Ce texte part pour toutes les procédures, sauf celles qui ont leur propre texte."
+                : variant
+                  ? `Texte propre à : ${ZONE_LABELS[zone]}.`
+                  : `Pas encore de texte propre à : ${ZONE_LABELS[zone]}. C'est le texte de « Toutes » qui part — modifiez-le ci-dessous et enregistrez pour en créer un.`}
             </p>
           </div>
         )}
 
         <TextPane
-          key={current}
+          key={`${zone}:${variant?.id ?? ""}`}
           template={template}
-          variant={
-            current === "general" || current === "new"
-              ? undefined
-              : (variant ?? undefined)
-          }
-          isNew={current === "new"}
-          taken={own.map(targetValue)}
+          zone={zone || null}
+          variant={variant}
           prestations={prestations}
           settings={settings}
-          onCreated={(id) => setChoice(id)}
-          onDeleted={() => setChoice("general")}
         />
       </Section>
     </div>
   );
 }
 
-/** Subject and message of one text (general or per service), with its preview, test and save. */
+/** Subject and message of one text (general or for one procedure), with its preview, test and save. */
 function TextPane({
   template,
+  zone,
   variant,
-  isNew,
-  taken,
   prestations,
   settings,
-  onCreated,
-  onDeleted,
 }: {
   template: EmailTemplate;
+  /** Procedure the text is for; null = the general text. */
+  zone: string | null;
   variant?: TemplateVariant;
-  isNew: boolean;
-  taken: string[];
   prestations: Prestation[];
   settings: Settings;
-  onCreated: (id: string) => void;
-  onDeleted: () => void;
 }) {
-  const source = variant ?? template; // a new text starts from the general one
+  const source = variant ?? template; // a procedure without its own text starts from the general one
   const [subject, setSubject] = React.useState(source.subject);
   const [body, setBody] = React.useState(source.body);
-  const [target, setTarget] = React.useState<Target>(
-    variant
-      ? { zone: variant.zone, prestationId: variant.prestationId }
-      : { zone: null, prestationId: null },
-  );
   const [sending, setSending] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
-  const dirty = isNew || subject !== source.subject || body !== source.body;
-  const ready =
-    subject.trim() !== "" &&
-    body.trim() !== "" &&
-    (!isNew || targetValue(target) !== "");
-  const service = sampleService(target, prestations, settings);
+  const dirty = subject !== source.subject || body !== source.body;
+  const ready = subject.trim() !== "" && body.trim() !== "";
+  const service = sampleService(
+    { zone, prestationId: null },
+    prestations,
+    settings,
+  );
   const preview = composeEmail(
     { subject, body },
     { ...SAMPLE_VARS(settings), prestation: service },
@@ -447,21 +448,16 @@ function TextPane({
 
   async function save() {
     try {
-      if (!variant && !isNew) {
+      if (!zone)
         await repository.updateTemplate(template.type, { subject, body });
-      } else {
-        const saved = await repository.saveTemplateVariant(
-          variant?.id ?? null,
-          {
-            type: template.type as VariantType,
-            zone: target.zone,
-            prestationId: target.prestationId,
-            subject,
-            body,
-          },
-        );
-        if (isNew) onCreated(saved.id);
-      }
+      else
+        await repository.saveTemplateVariant(variant?.id ?? null, {
+          type: template.type as VariantType,
+          zone,
+          prestationId: null,
+          subject,
+          body,
+        });
       toast.success("Texte enregistré");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Enregistrement impossible");
@@ -473,9 +469,8 @@ function TextPane({
     try {
       await repository.deleteTemplateVariant(variant.id);
       toast.success("Texte supprimé", {
-        description: "Le texte général sera envoyé à la place.",
+        description: "Le texte de « Toutes » partira à la place.",
       });
-      onDeleted();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Suppression impossible");
     }
@@ -483,18 +478,6 @@ function TextPane({
 
   return (
     <>
-      {isNew && (
-        <Field label="Pour quelle prestation ?" htmlFor="tv-target">
-          <TargetSelect
-            id="tv-target"
-            prestations={prestations}
-            value={targetValue(target)}
-            taken={taken}
-            onChange={setTarget}
-          />
-        </Field>
-      )}
-
       <Field label="Objet" htmlFor="tpl-subject">
         <Input
           id="tpl-subject"
@@ -515,8 +498,8 @@ function TextPane({
       {confirmDelete ? (
         <div className="grid gap-3 border-t border-zinc-100 pt-4">
           <p className="text-sm text-black">
-            Supprimer le texte pour « {targetLabel(target, prestations)} » ? Le
-            texte général sera envoyé à la place.
+            Supprimer le texte propre à « {zone ? ZONE_LABELS[zone] : ""} » ? Le
+            texte de « Toutes » partira à la place.
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
@@ -536,12 +519,12 @@ function TextPane({
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 />
-              Supprimer
+              Supprimer ce texte
             </Button>
           )}
           <Button
             variant="outline"
-            disabled={sending || !subject.trim() || !body.trim()}
+            disabled={sending || !ready}
             onClick={() =>
               runTest(
                 () =>
@@ -565,9 +548,7 @@ function TextPane({
       )}
 
       <div className="min-w-0 border-t border-zinc-100 pt-4">
-        <p className="label-caps mb-2">
-          Aperçu (exemple : Camille{service ? `, ${service}` : ""})
-        </p>
+        <p className="label-caps mb-2">Aperçu (exemple : Camille, {service})</p>
         <EmailFrame
           subject={preview.subject}
           body={preview.body}
@@ -677,12 +658,11 @@ function CustomEditor({
           />
         </Field>
 
-        <Field label="Pour quelle prestation ?" htmlFor="ct-target">
+        <Field label="Pour quelle procédure ?" htmlFor="ct-target">
           <TargetSelect
             id="ct-target"
             prestations={prestations}
             value={target}
-            keep={draft.prestationId}
             onChange={update}
           />
         </Field>
@@ -780,7 +760,14 @@ function CustomEditor({
               variant="outline"
               disabled={sending || !draft.subject.trim() || !draft.body.trim()}
               onClick={() =>
-                runTest(() => repository.sendCustomTestEmail({ ...draft, prestation: sampleName }), setSending)
+                runTest(
+                  () =>
+                    repository.sendCustomTestEmail({
+                      ...draft,
+                      prestation: sampleName,
+                    }),
+                  setSending,
+                )
               }
             >
               <Send />

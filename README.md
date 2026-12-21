@@ -94,8 +94,9 @@ shadcn/ui (Base UI) · zustand + persist · date-fns (fr) · vitest.
 8. `personnalise` — власні автолисти (Campagnes → E-mails automatiques → «Nouvel e-mail», таблиця `custom_templates`):
    процедура або вся зона, «через N днів після візиту» (крім консультацій), id = `personnalise:<шаблон>:<візит>`.
    Спрацьовують лише на візити від дня створення шаблону (стара історія не зачіпається) і не пізніше ніж за 7 днів.
-9. Тексти під процедуру (`template_variants`): для `merci_avis`, `correction_manquee`, `renouvellement` можна
-   написати окремий текст для зони або однієї процедури. Порядок: текст процедури → текст зони → загальний.
+9. Тексти під процедуру (`template_variants`): для `correction_manquee` і `renouvellement` можна написати окремий
+   текст для процедури (зони: Sourcils, Lèvres, Yeux…). «Merci & avis» і «Anniversaire» — один текст для всіх.
+   Порядок: текст процедури → загальний.
    Увімкнено/вимкнено береться із загального шаблону (`templateFor` у `lib/emails.ts`).
 
 ### Узгоджені рішення (07/12/2026)
