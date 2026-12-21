@@ -83,6 +83,19 @@ export interface Reminder {
   customName?: string;
 }
 
+/** Reminder types tied to a visit, whose text can be personalised per service or zone. */
+export type VariantType = "merci_avis" | "correction_manquee" | "renouvellement";
+
+/** Text of a built-in reminder e-mail for one zone (all its services) or one service. */
+export interface TemplateVariant {
+  id: string;
+  type: VariantType;
+  zone: string | null;
+  prestationId: string | null;
+  subject: string;
+  body: string;
+}
+
 /** Automatic e-mail she adds herself: sent N days after a visit for a service (or every service of a zone). */
 export interface CustomTemplate {
   id: string;

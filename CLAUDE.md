@@ -11,7 +11,7 @@ who needs a reminder (missed correction, renewal, thank-you + review, birthday),
 **Current stage: 2 — Supabase (data + auth) and Resend (e-mails), daily Vercel cron.** See README "Етап 2" for env vars.
 `lib/data/index.ts` uses `supabaseRepository` when the Supabase env is set, else the localStorage `mockRepository`
 (local dev only). Login = Supabase Auth e-mail + password; access only for users listed in `app_users` (RLS via
-`public.is_staff()`). No SMS. There is **no import and no "erase everything" in the UI** (her decision): existing
+`private.is_staff()`). No SMS. There is **no import and no "erase everything" in the UI** (her decision): existing
 data goes directly into the database by script.
 - Schema changes: a new file in `supabase/migrations/` (applied to project `lymar-espace`); keep `supabase-mapping.ts`
   and its test in step. Destructive SQL needs the user's explicit OK.
@@ -40,7 +40,8 @@ data goes directly into the database by script.
 - Pages: `app/(app)/<route>/page.tsx` is a thin server file (metadata) rendering a client view from `components/views/`.
 - Product decisions agreed with the client are listed in README ("Узгоджені рішення"): all e-mails automatic,
   4 built-in reminder types + her own automatic e-mails (`personnalise`, `CustomTemplate`: service or zone,
-  N days after a visit, only visits from the template's creation day, stale after 7 days), renewal sent once even when long overdue, imported clients opted in, 6-item menu
+  N days after a visit, only visits from the template's creation day, stale after 7 days), built-in texts per zone or
+  service (`TemplateVariant`: service → zone → general text; all e-mail texts live in Campagnes → E-mails automatiques), renewal sent once even when long overdue, imported clients opted in, 6-item menu
   (Accueil, Clientes, Rappels, Campagnes, Prestations, Paramètres). The app is a mailer + client database.
   Keep the app simple for a non-technical user: prefer fewer screens and sensible defaults over options.
   Reminder e-mails are automatic, so the UI never asks her to send them: reminders are grouped by `reminderGroup()` (à contacter /

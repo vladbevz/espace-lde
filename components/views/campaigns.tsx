@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, Field, Loading, PageHeader, Tag, type Tone } from "@/components/common";
+import { AutoEmails } from "@/components/emails/auto-emails";
 import { EmailFrame } from "@/components/emails/email-frame";
 import { Chips } from "@/components/visits/new-visit-dialog";
 import { repository } from "@/lib/data";
@@ -17,6 +18,7 @@ import { useRepoQuery, useToday } from "@/hooks/use-repository";
 import { ANY_AUDIENCE, CAMPAIGN_VARIABLES, PERIOD_OPTIONS, campaignAudience, campaignReady, renderCampaign } from "@/lib/campaigns";
 import { formatDate } from "@/lib/format";
 import type { Campaign, CampaignStatus, Prestation } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 // Campaigns: one-off e-mails she writes herself (Black Friday, holidays…). Writing happens in a
 // full-screen editor, one step per screen like "Nouvelle visite": Message → Pour qui ? → Vérifier.
@@ -29,7 +31,50 @@ const STATUS: Record<CampaignStatus, { label: string; tone: Tone }> = {
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
-export function Campaigns() {
+type Tab = "campagnes" | "auto";
+const TABS: { value: Tab; label: string }[] = [
+  { value: "campagnes", label: "Campagnes" },
+  { value: "auto", label: "E-mails automatiques" },
+];
+
+/** Every e-mail in one place: one-off campaigns she sends, and the automatic ones (reminders, her own). */
+export function Campaigns({ initialTab = "campagnes" }: { initialTab?: Tab }) {
+  const [tab, setTab] = React.useState<Tab>(initialTab);
+  return (
+    <>
+      <PageHeader
+        title="Campagnes"
+        description={
+          tab === "campagnes"
+            ? "Un e-mail que vous écrivez vous-même — une offre, Black Friday, vos dates de vacances — envoyé à vos clientes en une fois."
+            : "Les e-mails qui partent tout seuls : remerciement et avis, retouche oubliée, entretien, anniversaire, et les vôtres."
+        }
+      />
+      <nav className="-mx-4 mb-6 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label="E-mails">
+        <div className="flex min-w-max border-b border-zinc-200" role="tablist">
+          {TABS.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.value}
+              onClick={() => setTab(t.value)}
+              className={cn(
+                "-mb-px border-b-2 px-3 py-3 text-xs tracking-widest whitespace-nowrap uppercase md:px-4",
+                tab === t.value ? "border-black text-black" : "border-transparent text-zinc-600 hover:text-black",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+      {tab === "campagnes" ? <CampaignList /> : <AutoEmails />}
+    </>
+  );
+}
+
+function CampaignList() {
   const campaigns = useRepoQuery((r) => r.listCampaigns());
   const [open, setOpen] = React.useState<{ id: string | null; key: number } | null>(null);
   const openEditor = (id: string | null) => setOpen({ id, key: Date.now() }); // fresh editor each time
@@ -39,16 +84,12 @@ export function Campaigns() {
 
   return (
     <>
-      <PageHeader
-        title="Campagnes"
-        description="Un e-mail que vous écrivez vous-même — une offre, Black Friday, vos dates de vacances — envoyé à vos clientes en une fois."
-        actions={
-          <Button className="h-11" onClick={() => openEditor(null)}>
-            <Plus />
-            Nouvelle campagne
-          </Button>
-        }
-      />
+      <div className="mb-4 flex justify-end">
+        <Button className="h-11 w-full sm:w-auto" onClick={() => openEditor(null)}>
+          <Plus />
+          Nouvelle campagne
+        </Button>
+      </div>
 
       {campaigns.length === 0 ? (
         <EmptyState title="Aucune campagne pour le moment">

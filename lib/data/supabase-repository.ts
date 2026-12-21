@@ -10,6 +10,7 @@ import {
   fromCampaignDraft,
   fromClient,
   fromCustomTemplate,
+  fromTemplateVariant,
   fromPrestation,
   fromSettings,
   fromTemplate,
@@ -17,8 +18,10 @@ import {
   loadAppData,
   toCampaign,
   toCustomTemplate,
+  toTemplateVariant,
   type CampaignRow,
   type CustomTemplateRow,
+  type TemplateVariantRow,
 } from "./supabase-mapping";
 import type { CampaignLaunchResult, ClientInput, Repository, VisitInput } from "./repository";
 
@@ -219,7 +222,7 @@ export const supabaseRepository: Repository = {
     const r = remindersFor(d).find((x) => x.id === id);
     if (!r) return null;
     const client = d.clients.find((c) => c.id === r.clientId);
-    const template = templateFor(r, d.templates, d.customTemplates);
+    const template = templateFor(r, d.templates, d.customTemplates, d.templateVariants);
     if (!client || !template) return null;
     const visit = r.visitId ? (d.visits.find((v) => v.id === r.visitId) ?? null) : null;
     const prestation = r.prestationId ? (d.prestations.find((p) => p.id === r.prestationId) ?? null) : null;
@@ -268,6 +271,29 @@ export const supabaseRepository: Repository = {
   },
   async sendCustomTestEmail(draft) {
     await postJson("/api/emails/test", draft);
+  },
+
+  async listTemplateVariants() {
+    return data().templateVariants ?? [];
+  },
+  async saveTemplateVariant(id, input) {
+    const row = fromTemplateVariant(input);
+    const res = check(
+      id
+        ? await db().from("template_variants").update(row).eq("id", id).select().single()
+        : await db().from("template_variants").insert(row).select().single(),
+      "Enregistrement du texte",
+    );
+    const saved = toTemplateVariant(res.data as TemplateVariantRow);
+    mutate((d) => {
+      const list = d.templateVariants ?? [];
+      return { ...d, templateVariants: id ? list.map((v) => (v.id === id ? saved : v)) : [...list, saved] };
+    });
+    return saved;
+  },
+  async deleteTemplateVariant(id) {
+    check(await db().from("template_variants").delete().eq("id", id), "Suppression du texte");
+    mutate((d) => ({ ...d, templateVariants: (d.templateVariants ?? []).filter((v) => v.id !== id) }));
   },
 
   // ---------------- Campaigns

@@ -109,3 +109,31 @@ describe("planDispatch — her own e-mails", () => {
     expect(plan.send[0].body).toContain("13/12/2026");
   });
 });
+
+describe("planDispatch — texts per service or zone", () => {
+  const withVariants = (variants: AppData["templateVariants"]) =>
+    workspace({
+      clients: [client("a")],
+      visits: [visit("va1", "a", "2026-11-01"), visit("va2", "a", "2026-12-12", "correction")],
+      templateVariants: variants,
+    });
+  const zoneText = { id: "z", type: "merci_avis" as const, zone: "sourcils", prestationId: null, subject: "Zone {prenom}", body: "Zone" };
+  const serviceText = { id: "s", type: "merci_avis" as const, zone: null, prestationId: "sourcils-poudre", subject: "Service", body: "Service" };
+
+  it("uses the general text when none is written for the service", () => {
+    expect(planDispatch(withVariants([]), TODAY).send[0].subject).not.toMatch(/^Zone|^Service/);
+  });
+  it("prefers the zone text over the general one", () => {
+    expect(planDispatch(withVariants([zoneText]), TODAY).send[0].subject).toBe("Zone Camille");
+  });
+  it("prefers the service text over the zone text", () => {
+    expect(planDispatch(withVariants([zoneText, serviceText]), TODAY).send[0].subject).toBe("Service");
+  });
+  it("ignores texts written for another type, and keeps the base switch", () => {
+    const other = { ...serviceText, type: "renouvellement" as const };
+    expect(planDispatch(withVariants([other]), TODAY).send[0].subject).not.toBe("Service");
+    const off = withVariants([serviceText]);
+    off.templates = off.templates.map((t) => (t.type === "merci_avis" ? { ...t, active: false } : t));
+    expect(planDispatch(off, TODAY).send).toEqual([]);
+  });
+});

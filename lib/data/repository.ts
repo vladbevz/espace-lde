@@ -2,6 +2,7 @@ import type {
   Campaign,
   Client,
   CustomTemplate,
+  TemplateVariant,
   EmailLog,
   EmailTemplate,
   Prestation,
@@ -107,8 +108,13 @@ export interface Repository {
   /** Creates (id = null) or updates one. */
   saveCustomTemplate(id: string | null, input: CustomTemplateInput): Promise<CustomTemplate>;
   deleteCustomTemplate(id: string): Promise<void>;
-  /** Sends a text (filled with sample values) to her own address. */
-  sendCustomTestEmail(draft: Pick<CustomTemplateInput, "subject" | "body">): Promise<void>;
+  /** Sends a text (filled with sample values, optionally for a given service name) to her own address. */
+  sendCustomTestEmail(draft: Pick<CustomTemplateInput, "subject" | "body"> & { prestation?: string }): Promise<void>;
+  /** Built-in e-mail texts per service or zone. */
+  listTemplateVariants(): Promise<TemplateVariant[]>;
+  /** Creates (id = null) or updates one; one text per type and target. */
+  saveTemplateVariant(id: string | null, input: Omit<TemplateVariant, "id">): Promise<TemplateVariant>;
+  deleteTemplateVariant(id: string): Promise<void>;
 
   // Campaigns (one-off e-mails she writes herself, e.g. Black Friday)
   listCampaigns(): Promise<Campaign[]>;

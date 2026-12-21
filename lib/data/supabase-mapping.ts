@@ -4,6 +4,7 @@ import type {
   CampaignAudience,
   Client,
   CustomTemplate,
+  TemplateVariant,
   EmailLog,
   EmailTemplate,
   Prestation,
@@ -310,9 +311,35 @@ export function fromCustomTemplate(t: Partial<Omit<CustomTemplate, "id" | "creat
   return row;
 }
 
+export interface TemplateVariantRow {
+  id: string;
+  type: TemplateVariant["type"];
+  zone: string | null;
+  prestation_id: string | null;
+  subject: string;
+  body: string;
+}
+
+export const toTemplateVariant = (r: TemplateVariantRow): TemplateVariant => ({
+  id: r.id,
+  type: r.type,
+  zone: r.zone,
+  prestationId: r.prestation_id,
+  subject: r.subject,
+  body: r.body,
+});
+
+export const fromTemplateVariant = (v: Omit<TemplateVariant, "id">): Omit<TemplateVariantRow, "id"> => ({
+  type: v.type,
+  zone: v.zone,
+  prestation_id: v.prestationId,
+  subject: v.subject,
+  body: v.body,
+});
+
 /** Everything the app works on, in the same shape as the in-browser store. */
 export async function loadAppData(supabase: SupabaseClient): Promise<AppData> {
-  const [clients, visits, prestations, templates, settings, statuses, logs, campaigns, custom] = await Promise.all([
+  const [clients, visits, prestations, templates, settings, statuses, logs, campaigns, custom, variants] = await Promise.all([
     selectAll<ClientRow>(supabase, "clients", "id"),
     selectAll<VisitRow>(supabase, "visits", "id"),
     selectAll<PrestationRow>(supabase, "prestations", "sort_order"),
@@ -322,6 +349,7 @@ export async function loadAppData(supabase: SupabaseClient): Promise<AppData> {
     selectAll<EmailLogRow>(supabase, "email_logs", "sent_at"),
     selectAll<CampaignRow>(supabase, "campaigns", "created_at"),
     selectAll<CustomTemplateRow>(supabase, "custom_templates", "created_at"),
+    selectAll<TemplateVariantRow>(supabase, "template_variants", "created_at"),
   ]);
   if (!settings[0]) throw new Error("settings: ligne manquante");
   return {
@@ -334,5 +362,6 @@ export async function loadAppData(supabase: SupabaseClient): Promise<AppData> {
     emailLogs: logs.map(toEmailLog).reverse(), // newest first, like the browser store
     campaigns: campaigns.map(toCampaign).reverse(), // newest first
     customTemplates: custom.map(toCustomTemplate),
+    templateVariants: variants.map(toTemplateVariant),
   };
 }

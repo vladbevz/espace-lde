@@ -1,6 +1,6 @@
 import { computeReminders, newReminders, toISODate } from "../reminders";
 import { composeEmail, reminderVars, SAMPLE_VARS, templateFor } from "../emails";
-import type { Campaign, Client, CustomTemplate, EmailLog, Reminder, Visit } from "../types";
+import type { Campaign, Client, CustomTemplate, EmailLog, Reminder, TemplateVariant, Visit } from "../types";
 import { campaignAudience, campaignReady } from "../campaigns";
 import { useDemoStore } from "./demo-store";
 import { initialData, type AppData } from "./initial-data";
@@ -180,7 +180,7 @@ export const mockRepository: Repository = {
     const r = remindersFor(d).find((x) => x.id === id);
     if (!r) return null;
     const client = d.clients.find((c) => c.id === r.clientId);
-    const template = templateFor(r, d.templates, d.customTemplates);
+    const template = templateFor(r, d.templates, d.customTemplates, d.templateVariants);
     if (!client || !template) return null;
     const visit = r.visitId ? (d.visits.find((v) => v.id === r.visitId) ?? null) : null;
     const prestation = r.prestationId ? (d.prestations.find((p) => p.id === r.prestationId) ?? null) : null;
@@ -226,6 +226,21 @@ export const mockRepository: Repository = {
   },
   async sendCustomTestEmail() {
     await new Promise((r) => setTimeout(r, 400));
+  },
+
+  async listTemplateVariants() {
+    return data().templateVariants ?? [];
+  },
+  async saveTemplateVariant(id, input) {
+    const saved: TemplateVariant = { id: id ?? uid("var"), ...input };
+    mutate((d) => {
+      const list = d.templateVariants ?? [];
+      return { ...d, templateVariants: id ? list.map((v) => (v.id === id ? saved : v)) : [...list, saved] };
+    });
+    return saved;
+  },
+  async deleteTemplateVariant(id) {
+    mutate((d) => ({ ...d, templateVariants: (d.templateVariants ?? []).filter((v) => v.id !== id) }));
   },
 
   // ---------------- Campaigns (mock: nothing leaves the browser)

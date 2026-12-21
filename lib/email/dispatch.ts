@@ -41,7 +41,7 @@ export function planDispatch(data: AppData, today: string, opts: { onlyIds?: str
   const clients = new Map(data.clients.map((c) => [c.id, c]));
   const visits = new Map(data.visits.map((v) => [v.id, v]));
   const prestations = new Map(data.prestations.map((p) => [p.id, p]));
-  const template = (r: Reminder) => templateFor(r, data.templates, data.customTemplates);
+  const template = (r: Reminder) => templateFor(r, data.templates, data.customTemplates, data.templateVariants);
   const only = opts.onlyIds ? new Set(opts.onlyIds) : null;
   const limit = opts.limit ?? DAILY_LIMIT;
 

@@ -11,7 +11,7 @@ import { APP_URL, REPLY_TO, SENDER } from "@/lib/email/send-reminders";
 export async function POST(request: Request) {
   const staff = await currentStaff();
   if (!staff?.user.email) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const body = (await request.json().catch(() => null)) as { type?: unknown; subject?: unknown; body?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { type?: unknown; subject?: unknown; body?: unknown; prestation?: unknown } | null;
   const type = typeof body?.type === "string" ? body.type : "";
   const draft =
     typeof body?.subject === "string" && typeof body?.body === "string" && body.subject.trim() && body.body.trim()
@@ -25,7 +25,9 @@ export async function POST(request: Request) {
   const template = draft ?? (t ? toTemplate(t as TemplateRow) : null);
   if (!template || !s) return NextResponse.json({ error: "Ajoutez un objet et un message." }, { status: 400 });
 
-  const email = composeEmail(template, SAMPLE_VARS(toSettings(s as SettingsRow)));
+  const vars = SAMPLE_VARS(toSettings(s as SettingsRow));
+  if (typeof body?.prestation === "string" && body.prestation.trim()) vars.prestation = body.prestation.trim();
+  const email = composeEmail(template, vars);
   const sample = `${APP_URL}/desinscription`;
   const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
     from: SENDER,

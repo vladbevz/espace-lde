@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { Emails } from "@/components/views/emails";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Modèles d'\''e-mails" };
-
+/** The e-mail texts moved to Campagnes → E-mails automatiques; old links land there. */
 export default function Page() {
-  return <Emails />;
+  redirect("/campagnes?vue=auto");
 }

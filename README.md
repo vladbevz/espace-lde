@@ -91,9 +91,12 @@ shadcn/ui (Base UI) · zustand + persist · date-fns (fr) · vitest.
 5. `anniversaire` — лише з датою народження й згодою (мітка «Option»).
 6. Без email / без згоди → попередження, відправка неможлива.
 7. Ручні статуси (`envoye`, `deja_reserve`, `ignore`) зберігаються окремо й не перезаписуються.
-8. `personnalise` — власні автолисти (Paramètres → Modèles d'e-mails → «Nouvel e-mail», таблиця `custom_templates`):
+8. `personnalise` — власні автолисти (Campagnes → E-mails automatiques → «Nouvel e-mail», таблиця `custom_templates`):
    процедура або вся зона, «через N днів після візиту» (крім консультацій), id = `personnalise:<шаблон>:<візит>`.
    Спрацьовують лише на візити від дня створення шаблону (стара історія не зачіпається) і не пізніше ніж за 7 днів.
+9. Тексти під процедуру (`template_variants`): для `merci_avis`, `correction_manquee`, `renouvellement` можна
+   написати окремий текст для зони або однієї процедури. Порядок: текст процедури → текст зони → загальний.
+   Увімкнено/вимкнено береться із загального шаблону (`templateFor` у `lib/emails.ts`).
 
 ### Узгоджені рішення (07/12/2026)
 
@@ -173,7 +176,7 @@ shadcn/ui (Base UI) · zustand + persist · date-fns (fr) · vitest.
 ### Доступ
 
 - Реєстрацію в Supabase Auth вимкнено; акаунти створюються вручну, а їхній `id` додається в `app_users`.
-  RLS на всіх таблицях: `public.is_staff()` (є в `app_users`).
+  RLS на всіх таблицях: `private.is_staff()` (є в `app_users`).
 - «Mot de passe oublié ?» на вході → `/api/password/forgot`: для акаунта з `app_users` сервер створює одноразове
   посилання (`auth.admin.generateLink`, тип recovery) і шле його через Resend (SMTP у Supabase не потрібен);
   відповідь однакова для будь-якої адреси. Посилання веде на `/mot-de-passe` (`verifyOtp` → новий пароль).

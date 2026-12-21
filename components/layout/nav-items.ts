@@ -2,7 +2,6 @@ import {
   Bell,
   History,
   LayoutDashboard,
-  Mail,
   Megaphone,
   Settings,
   Sparkles,
@@ -17,7 +16,7 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
-/** Main menu, kept short on purpose. E-mails, history and import live under Paramètres. */
+/** Main menu, kept short on purpose. All e-mail texts live under Campagnes, the sending history under Paramètres. */
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Tableau de bord", short: "Accueil", icon: LayoutDashboard },
   { href: "/clients", label: "Clientes", icon: Users },
@@ -30,7 +29,6 @@ export const NAV_ITEMS: NavItem[] = [
 /** Sub-sections shown as tabs on the Paramètres pages. */
 export const SETTINGS_SECTIONS: NavItem[] = [
   { href: "/parametres", label: "Général", icon: Settings },
-  { href: "/emails", label: "Modèles d'e-mails", icon: Mail },
   { href: "/historique", label: "Historique des envois", icon: History },
 ];
 

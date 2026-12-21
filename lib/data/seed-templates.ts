@@ -1,7 +1,7 @@
 import type { EmailTemplate, ReminderType, Settings } from "../types";
 
 export const DEFAULT_SETTINGS: Settings = {
-  googleReviewUrl: "https://g.page/r/XXXX/review",
+  googleReviewUrl: "https://g.page/r/CaI_BnSDRYJDEBM/review",
   bookingUrl: "https://www.planity.com/lymar-dermo-esthetic-17110-saint-georges-de-didonne",
   senderName: "Anastasiia — Lymar Dermo Esthetic",
 };
